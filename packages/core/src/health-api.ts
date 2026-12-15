@@ -1,10 +1,7 @@
 import { z } from 'zod';
 
+export { errorResponseSchema } from './errors.ts';
+
 export const healthResponseSchema = z.strictObject({
   status: z.literal('ok'),
-});
-
-export const errorResponseSchema = z.strictObject({
-  code: z.enum(['not_found', 'internal_error']),
-  requestId: z.uuid(),
 });
