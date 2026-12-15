@@ -1,1 +1,1 @@
-export { default } from '../ScaffoldScreen';
+export { default } from '../CompareScreen';

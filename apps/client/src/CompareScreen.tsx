@@ -1,0 +1,676 @@
+import type {
+  ComparisonMode,
+  ComparisonResponse,
+  ComparisonWarning,
+} from '@stock-compare/core/comparison-api';
+import { maxListingsPerComparison } from '@stock-compare/core/comparison-api';
+import type { Budget, ErrorResponse } from '@stock-compare/core/errors';
+import { type BaseCurrency, baseCurrencies } from '@stock-compare/core/fx';
+import { instrumentTypeLabels, type Listing } from '@stock-compare/core/listings-api';
+import { productName } from '@stock-compare/core/product';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Linking,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { type ApiResult, compare, getListing, getStatus, searchListings } from './api';
+import type { YScale } from './lib/chart-geometry';
+import {
+  formatDate,
+  formatIndex,
+  formatMonth,
+  formatPercent,
+  presetStart,
+  type RangePreset,
+  rangePresets,
+  today,
+} from './lib/format';
+import { buildTableRows, cellReasonLabels } from './lib/table';
+import { parseShareState, toShareParams } from './lib/url-state';
+import { Chart } from './ui/Chart';
+import { Button, Chip, ChipGroup, Notice, SectionTitle } from './ui/controls';
+import { colors, minTouch, seriesStyle, space } from './ui/theme';
+
+type Load =
+  | { state: 'idle' }
+  | { state: 'loading' }
+  | { state: 'done'; result: ComparisonResponse }
+  | { state: 'failed'; message: string; budget?: Budget };
+
+const tablePage = 60;
+
+export default function CompareScreen() {
+  const router = useRouter();
+  const params = useLocalSearchParams();
+  const { width } = useWindowDimensions();
+  const contentWidth = Math.min(width, 1040) - space.lg * 2;
+
+  const [selected, setSelected] = useState<Listing[]>([]);
+  const [preset, setPreset] = useState<RangePreset | undefined>('5Y');
+  const [to, setTo] = useState(today());
+  const [from, setFrom] = useState(presetStart('5Y', today()));
+  const [mode, setMode] = useState<ComparisonMode>('common-start');
+  const [currency, setCurrency] = useState<BaseCurrency>('USD');
+  const [scale, setScale] = useState<YScale>('linear');
+  const [load, setLoad] = useState<Load>({ state: 'idle' });
+  const [budget, setBudget] = useState<Budget | undefined>();
+  const [configured, setConfigured] = useState<boolean | undefined>();
+  const [linkProblem, setLinkProblem] = useState<string[] | undefined>();
+  const restored = useRef(false);
+  const controller = useRef<AbortController | undefined>(undefined);
+
+  // Restore a shared comparison once, validating it like the API does.
+  useEffect(() => {
+    if (restored.current) return;
+    restored.current = true;
+    const parsed = parseShareState(params);
+    if (parsed.kind === 'invalid') {
+      setLinkProblem(parsed.fields);
+      return;
+    }
+    if (parsed.kind !== 'valid') return;
+    const { request } = parsed;
+    setFrom(request.from);
+    setTo(request.to);
+    setPreset(undefined);
+    setMode(request.mode);
+    setCurrency(request.currency);
+    Promise.all(request.listingIds.map((id) => getListing(id)))
+      .then(async (results) => {
+        const listings = results.flatMap((r) => (r.ok ? [r.data] : []));
+        if (listings.length !== results.length) setLinkProblem(['ids']);
+        setSelected(listings);
+        if (listings.length > 0) {
+          await run(listings, request.from, request.to, request.mode, request.currency);
+        }
+      })
+      .catch(() => setLinkProblem(['ids']));
+  }, []);
+
+  useEffect(() => {
+    void getStatus()
+      .then((status) => {
+        if (!status.ok) return;
+        setConfigured(status.data.priceProvider.configured);
+        setBudget(status.data.priceProvider.budget);
+      })
+      .catch(() => undefined);
+  }, []);
+
+  const run = useCallback(
+    async (
+      listings: readonly Listing[],
+      start: string,
+      end: string,
+      m: ComparisonMode,
+      ccy: BaseCurrency,
+    ) => {
+      controller.current?.abort();
+      const abort = new AbortController();
+      controller.current = abort;
+      const request = {
+        listingIds: listings.map((l) => l.id),
+        from: start,
+        to: end,
+        mode: m,
+        currency: ccy,
+      };
+      router.setParams({ ...toShareParams(request) });
+      setLoad({ state: 'loading' });
+      let result: ApiResult<ComparisonResponse>;
+      try {
+        result = await compare(request, abort.signal);
+      } catch {
+        return; // Superseded by a newer request.
+      }
+      if (result.ok) {
+        setBudget(result.data.budget);
+        setLoad({ state: 'done', result: result.data });
+      } else {
+        const error = typeof result.error === 'string' ? undefined : result.error;
+        if (error?.budget) setBudget(error.budget);
+        setLoad({
+          state: 'failed',
+          message: describeError(
+            result.error,
+            'retryAfterSeconds' in result ? result.retryAfterSeconds : undefined,
+          ),
+          budget: error?.budget,
+        });
+      }
+    },
+    [router],
+  );
+
+  const choosePreset = (p: RangePreset) => {
+    const end = today();
+    setPreset(p);
+    setTo(end);
+    setFrom(presetStart(p, end));
+  };
+
+  const canCompare = selected.length > 0 && load.state !== 'loading' && configured !== false;
+  const result = load.state === 'done' ? load.result : undefined;
+
+  return (
+    <SafeAreaView style={styles.screen}>
+      <Stack.Screen options={{ title: productName }} />
+      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <View style={[styles.content, { maxWidth: 1040 }]}>
+          <View>
+            <Text accessibilityRole="header" style={styles.title}>
+              {productName}
+            </Text>
+            <Text style={styles.body}>
+              Compare total return (adjusted for splits and dividends) of U.S.-listed stocks and
+              ADRs.
+            </Text>
+          </View>
+
+          {linkProblem ? (
+            <Notice tone="error">
+              {`This link has values the app cannot use (${linkProblem.join(', ')}). Nothing was changed for you; pick listings below.`}
+            </Notice>
+          ) : null}
+          {configured === false ? (
+            <Notice>
+              The price provider is not configured on this server, so comparisons are unavailable.
+            </Notice>
+          ) : null}
+
+          <ListingPicker
+            selected={selected}
+            onAdd={(listing) =>
+              setSelected((s) => (s.some((x) => x.id === listing.id) ? s : [...s, listing]))
+            }
+            onRemove={(id) => setSelected((s) => s.filter((x) => x.id !== id))}
+          />
+
+          <View style={styles.card}>
+            <SectionTitle>Range and basis</SectionTitle>
+            <ChipGroup label="Date range">
+              {rangePresets.map((p) => (
+                <Chip key={p} label={p} selected={preset === p} onPress={() => choosePreset(p)} />
+              ))}
+            </ChipGroup>
+            <View style={styles.row}>
+              <DateField
+                label="From"
+                value={from}
+                onChange={(v) => (setFrom(v), setPreset(undefined))}
+              />
+              <DateField label="To" value={to} onChange={(v) => (setTo(v), setPreset(undefined))} />
+            </View>
+            <Text style={styles.label}>Start each line</Text>
+            <ChipGroup label="Comparison mode">
+              <Chip
+                label="Common start"
+                selected={mode === 'common-start'}
+                onPress={() => setMode('common-start')}
+                accessibilityLabel="Common start: every line starts at 100 on the first shared date"
+              />
+              <Chip
+                label="Common overlap"
+                selected={mode === 'common-overlap'}
+                onPress={() => setMode('common-overlap')}
+                accessibilityLabel="Common overlap: only dates every listing traded"
+              />
+            </ChipGroup>
+            <Text style={styles.label}>Currency</Text>
+            <ChipGroup label="Base currency">
+              {baseCurrencies.map((c) => (
+                <Chip
+                  key={c}
+                  label={c === 'USD' ? 'USD (as traded)' : c}
+                  selected={currency === c}
+                  onPress={() => setCurrency(c)}
+                />
+              ))}
+            </ChipGroup>
+            <Button
+              label={load.state === 'loading' ? 'Comparing…' : 'Compare'}
+              variant="primary"
+              disabled={!canCompare}
+              onPress={() => void run(selected, from, to, mode, currency)}
+            />
+            <BudgetLine budget={budget} listings={selected.length} />
+          </View>
+
+          {load.state === 'loading' ? (
+            <View style={styles.loading} accessibilityLiveRegion="polite">
+              <ActivityIndicator color={colors.accent} />
+              <Text style={styles.body}>Fetching prices…</Text>
+            </View>
+          ) : null}
+          {load.state === 'failed' ? <Notice tone="error">{load.message}</Notice> : null}
+
+          {result ? (
+            <Results
+              result={result}
+              width={contentWidth - space.lg * 2}
+              scale={scale}
+              onScale={setScale}
+            />
+          ) : null}
+
+          <Text style={styles.footer}>
+            For analysis only. No trading or investment advice. Past performance does not predict
+            future results.
+          </Text>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+function ListingPicker({
+  selected,
+  onAdd,
+  onRemove,
+}: {
+  selected: readonly Listing[];
+  onAdd: (listing: Listing) => void;
+  onRemove: (id: string) => void;
+}) {
+  const [query, setQuery] = useState('');
+  const [matches, setMatches] = useState<Listing[]>([]);
+  const [failed, setFailed] = useState(false);
+  const full = selected.length >= maxListingsPerComparison;
+
+  useEffect(() => {
+    const abort = new AbortController();
+    const timer = setTimeout(() => {
+      searchListings({ q: query }, abort.signal)
+        .then((r) => {
+          setFailed(!r.ok);
+          setMatches(r.ok ? r.data.listings : []);
+        })
+        .catch(() => undefined);
+    }, 200);
+    return () => {
+      clearTimeout(timer);
+      abort.abort();
+    };
+  }, [query]);
+
+  return (
+    <View style={styles.card}>
+      <SectionTitle>Listings</SectionTitle>
+      {selected.length > 0 ? (
+        <View style={styles.wrap}>
+          {selected.map((l, i) => (
+            <View
+              key={l.id}
+              style={[styles.selectedChip, { borderLeftColor: seriesStyle(i).color }]}
+            >
+              <Button
+                label={`${l.symbol} ✕`}
+                accessibilityLabel={`Remove ${l.symbol}, ${l.name}`}
+                onPress={() => onRemove(l.id)}
+              />
+            </View>
+          ))}
+        </View>
+      ) : (
+        <Text style={styles.body}>Add up to {maxListingsPerComparison} listings.</Text>
+      )}
+      <TextInput
+        accessibilityLabel="Search by ticker or company name"
+        placeholder="Search ticker or company"
+        placeholderTextColor={colors.muted}
+        value={query}
+        onChangeText={setQuery}
+        autoCapitalize="characters"
+        autoCorrect={false}
+        style={styles.input}
+      />
+      {failed ? (
+        <Notice tone="error">Search is unavailable. Check that the API is running.</Notice>
+      ) : null}
+      <View accessibilityRole="list">
+        {matches.slice(0, 8).map((l) => {
+          const added = selected.some((s) => s.id === l.id);
+          return (
+            <View key={l.id} style={styles.match}>
+              <View style={styles.matchText}>
+                <Text style={styles.matchSymbol}>
+                  {l.symbol} <Text style={styles.muted}>· {l.exchangeName}</Text>
+                </Text>
+                <Text style={styles.muted} numberOfLines={1}>
+                  {l.name} · {instrumentTypeLabels[l.instrumentType]}
+                </Text>
+              </View>
+              <Button
+                label={added ? 'Added' : 'Add'}
+                accessibilityLabel={added ? `${l.symbol} added` : `Add ${l.symbol}, ${l.name}`}
+                disabled={added || full}
+                onPress={() => onAdd(l)}
+              />
+            </View>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+function DateField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  const [text, setText] = useState(value);
+  useEffect(() => setText(value), [value]);
+  const valid = /^\d{4}-\d{2}-\d{2}$/.test(text);
+  return (
+    <View style={styles.dateField}>
+      <Text style={styles.label}>{label}</Text>
+      <TextInput
+        accessibilityLabel={`${label} date, year-month-day`}
+        value={text}
+        onChangeText={(t) => {
+          setText(t);
+          if (/^\d{4}-\d{2}-\d{2}$/.test(t)) onChange(t);
+        }}
+        placeholder="YYYY-MM-DD"
+        placeholderTextColor={colors.muted}
+        style={[styles.input, !valid && styles.inputInvalid]}
+        maxLength={10}
+      />
+    </View>
+  );
+}
+
+function BudgetLine({ budget, listings }: { budget: Budget | undefined; listings: number }) {
+  if (!budget) return null;
+  const reset = budget.resetsAt
+    ? ` Next request frees up at ${new Date(budget.resetsAt).toLocaleTimeString()}.`
+    : '';
+  return (
+    <Text style={styles.muted}>
+      {`This comparison uses ${listings} provider request${listings === 1 ? '' : 's'}. Remaining: ${budget.hourRemaining} this hour, ${budget.dayRemaining} today.${reset}`}
+    </Text>
+  );
+}
+
+function Results({
+  result,
+  width,
+  scale,
+  onScale,
+}: {
+  result: ComparisonResponse;
+  width: number;
+  scale: YScale;
+  onScale: (s: YScale) => void;
+}) {
+  const [rows, setRows] = useState(tablePage);
+  const table = useMemo(() => buildTableRows(result.series).reverse(), [result]);
+  const symbols = new Map(result.series.map((s) => [s.listing.id, s.listing.symbol]));
+
+  return (
+    <>
+      <View style={styles.card}>
+        <SectionTitle>Total return, base 100</SectionTitle>
+        <Text style={styles.muted}>
+          {result.basis.label}
+          {result.window
+            ? ` · Common window ${formatDate(result.window.commonStart)} to ${formatDate(result.window.commonEnd)}`
+            : ''}
+        </Text>
+        {result.warnings.length > 0 ? (
+          <Notice>
+            {result.warnings.map((w, i) => (
+              <Text key={i} style={styles.body}>
+                • {describeWarning(w, symbols)}
+              </Text>
+            ))}
+          </Notice>
+        ) : null}
+        <ChipGroup label="Vertical scale">
+          <Chip label="Linear" selected={scale === 'linear'} onPress={() => onScale('linear')} />
+          <Chip label="Log" selected={scale === 'log'} onPress={() => onScale('log')} />
+        </ChipGroup>
+        <Chart result={result} width={width} scale={scale} />
+      </View>
+
+      <View style={styles.card}>
+        <SectionTitle>Metrics</SectionTitle>
+        <Text style={styles.muted}>Measured over the common window only.</Text>
+        {result.series.map((s, i) => {
+          const m = s.metrics;
+          return (
+            <View
+              key={s.listing.id}
+              style={[styles.metric, { borderLeftColor: seriesStyle(i).color }]}
+            >
+              <Text style={styles.matchSymbol}>
+                {s.listing.symbol} <Text style={styles.muted}>· {s.listing.name}</Text>
+              </Text>
+              {m ? (
+                <View style={styles.wrap}>
+                  <Stat label="Total return" value={formatPercent(m.totalReturn)} />
+                  <Stat label="CAGR" value={formatPercent(m.cagr)} />
+                  <Stat label="Volatility (ann.)" value={formatPercent(m.volatility, false)} />
+                  <Stat label="Max drawdown" value={formatPercent(m.maxDrawdown?.value)} />
+                  <Stat
+                    label="Best month"
+                    value={
+                      m.bestMonth
+                        ? `${formatPercent(m.bestMonth.value)} ${formatMonth(m.bestMonth.month)}`
+                        : '—'
+                    }
+                  />
+                  <Stat
+                    label="Worst month"
+                    value={
+                      m.worstMonth
+                        ? `${formatPercent(m.worstMonth.value)} ${formatMonth(m.worstMonth.month)}`
+                        : '—'
+                    }
+                  />
+                </View>
+              ) : (
+                <Text style={styles.muted}>No metrics: no observations in the common window.</Text>
+              )}
+              <Text style={styles.muted}>
+                {`${s.coverage.observations} sessions${s.coverage.gaps ? `, ${s.coverage.gaps} missing` : ''}${
+                  s.coverage.firstDate ? ` · data from ${formatDate(s.coverage.firstDate)}` : ''
+                }`}
+              </Text>
+            </View>
+          );
+        })}
+      </View>
+
+      <View style={styles.card}>
+        <SectionTitle>Values</SectionTitle>
+        <Text style={styles.muted}>Newest first. Same values as the chart.</Text>
+        <ScrollView horizontal>
+          <View>
+            <View style={styles.tr}>
+              <Text style={[styles.th, styles.dateCell]}>Date</Text>
+              {result.series.map((s) => (
+                <Text key={s.listing.id} style={[styles.th, styles.valueCell]}>
+                  {s.listing.symbol}
+                </Text>
+              ))}
+            </View>
+            {table.slice(0, rows).map((row) => (
+              <View key={row.date} style={styles.tr}>
+                <Text style={[styles.td, styles.dateCell]}>{formatDate(row.date)}</Text>
+                {row.cells.map((cell, i) => (
+                  <Text
+                    key={i}
+                    style={[styles.td, styles.valueCell, cell.afterCommonEnd && styles.muted]}
+                    accessibilityLabel={
+                      cell.value === null
+                        ? cellReasonLabels[cell.reason as keyof typeof cellReasonLabels]
+                        : undefined
+                    }
+                  >
+                    {cell.value === null
+                      ? '—'
+                      : `${formatIndex(cell.value)}${cell.gapBefore ? ' *' : ''}`}
+                  </Text>
+                ))}
+              </View>
+            ))}
+          </View>
+        </ScrollView>
+        <Text style={styles.muted}>
+          * follows a missing session. Dimmed values are after the common end.
+        </Text>
+        {rows < table.length ? (
+          <Button
+            label={`Show more (${table.length - rows} left)`}
+            onPress={() => setRows((r) => r + tablePage * 4)}
+          />
+        ) : null}
+      </View>
+
+      <View style={styles.card}>
+        {result.provenance.map((p) => (
+          <Text
+            key={p.source}
+            style={styles.link}
+            accessibilityRole="link"
+            onPress={() => void Linking.openURL(p.attribution.url)}
+          >
+            {p.attribution.text}
+          </Text>
+        ))}
+      </View>
+    </>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.stat}>
+      <Text style={styles.muted}>{label}</Text>
+      <Text style={styles.statValue}>{value}</Text>
+    </View>
+  );
+}
+
+function describeWarning(w: ComparisonWarning, symbols: Map<string, string>): string {
+  const who = w.listingId ? (symbols.get(w.listingId) ?? w.listingId) : 'Some listings';
+  const n = w.count ?? 0;
+  switch (w.code) {
+    case 'no_observations':
+      return `${who} has no prices in this range.`;
+    case 'empty_common_window':
+      return `The listings share no dates in this range (limited by ${who}).`;
+    case 'anchor_after_common_start':
+      return `${who} starts later than the common start.`;
+    case 'extends_beyond_common_end':
+      return `${who} continues past the common end; metrics stop there.`;
+    case 'data_gaps':
+      return `${who} is missing ${n} expected session${n === 1 ? '' : 's'}; the line breaks there.`;
+    case 'calendar_unverified':
+      return 'Dates before 2000 are not checked against an exchange calendar, so gaps there are not detected.';
+    case 'fx_rate_carried':
+      return `${n} session${n === 1 ? '' : 's'} use an earlier ECB exchange rate.`;
+    case 'fx_rate_missing':
+      return `${n} session${n === 1 ? '' : 's'} have no ECB exchange rate and are left out.`;
+    case 'overlap_dropped_observations':
+      return `${n} observation${n === 1 ? '' : 's'} not shared by every listing were dropped.`;
+  }
+}
+
+function describeError(
+  error: ErrorResponse | 'network' | 'invalid_response',
+  retryAfter?: number,
+): string {
+  if (error === 'network')
+    return 'Could not reach the API. Check your connection and that the API is running.';
+  if (error === 'invalid_response') return 'The API sent a response the app could not read.';
+  switch (error.code) {
+    case 'provider_budget_exhausted': {
+      const wait = retryAfter ? ` Try again in about ${Math.ceil(retryAfter / 60)} minute(s).` : '';
+      return `The price provider request budget is used up (this needs ${error.requiredRequests ?? '?'}).${wait}`;
+    }
+    case 'provider_not_configured':
+      return 'The price provider is not configured on this server.';
+    case 'upstream_unavailable':
+      return 'The price or exchange-rate provider is unavailable right now. Try again later.';
+    case 'invalid_request':
+      return `Check these inputs: ${(error.fields ?? []).join(', ') || 'request'}.`;
+    case 'listing_not_found':
+      return 'One of the listings is no longer in the catalogue.';
+    default:
+      return `Something went wrong (reference ${error.requestId}).`;
+  }
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.background },
+  scroll: { padding: space.lg },
+  content: { alignSelf: 'center', width: '100%', gap: space.lg },
+  title: { color: colors.text, fontSize: 32, fontWeight: '700' },
+  body: { color: colors.text, fontSize: 16 },
+  muted: { color: colors.muted, fontSize: 14 },
+  label: { color: colors.text, fontSize: 15, fontWeight: '600' },
+  card: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: space.lg,
+    gap: space.md,
+  },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  selectedChip: { borderLeftWidth: 4, borderRadius: 8 },
+  input: {
+    minHeight: minTouch,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 8,
+    paddingHorizontal: space.md,
+    fontSize: 16,
+    color: colors.text,
+    backgroundColor: colors.surface,
+  },
+  inputInvalid: { borderColor: colors.danger },
+  dateField: { flexGrow: 1, minWidth: 140, gap: space.xs },
+  match: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingVertical: space.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.grid,
+  },
+  matchText: { flex: 1 },
+  matchSymbol: { color: colors.text, fontSize: 16, fontWeight: '700' },
+  loading: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
+  metric: { borderLeftWidth: 4, paddingLeft: space.md, gap: space.xs },
+  stat: { minWidth: 130, paddingVertical: space.xs },
+  statValue: { color: colors.text, fontSize: 17, fontWeight: '600' },
+  tr: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.grid },
+  th: { color: colors.text, fontWeight: '700', fontSize: 14, paddingVertical: space.xs },
+  td: {
+    color: colors.text,
+    fontSize: 14,
+    paddingVertical: space.xs,
+    fontVariant: ['tabular-nums'],
+  },
+  dateCell: { width: 110 },
+  valueCell: { width: 84, textAlign: 'right' },
+  link: { color: colors.accent, fontSize: 14, textDecorationLine: 'underline', minHeight: 24 },
+  footer: { color: colors.muted, fontSize: 13, textAlign: 'center', paddingBottom: space.xl },
+});
