@@ -5,7 +5,7 @@
 | Document | Decision log and open questions |
 | Parent | [Master design](./00-design-doc.md) |
 | Status | Draft for review |
-| Revision | 1.0 |
+| Revision | 1.1 |
 | Owner | Product owner (to confirm) |
 
 Never rewrite an accepted decision; add a new row that supersedes it.
@@ -29,16 +29,19 @@ Never rewrite an accepted decision; add a new row that supersedes it.
 | D13 | 2026-12-15 | Keep pnpm's auto-added `minimumReleaseAgeExclude` entries for 14 recently released pinned packages (Hono, typescript-eslint, `@types/react`). | Required for the chosen versions; the exemption is listed explicitly rather than disabling the policy. Remove entries once the versions age past the threshold. | Accepted for scaffold; revisit | Engineering |
 | D14 | 2026-12-15 | Public repository `erritum-poc-ai/stock-compare` under the MIT licence (resolves Q7, Q8). Actions still verify and deliver artifacts only; no public deployment of the app. `main` is protected by a ruleset requiring CI and CodeQL checks; admins may bypass. | Owner request. The repo contains no data, keys or account details, and public repos get CodeQL, secret scanning and macOS runners at no cost. A public repo is not a public app release, so Q1 and Q4 still block deployment. | Accepted | Owner |
 | D15 | 2026-12-15 | Dependabot weekly updates for npm/pnpm and GitHub Actions, with a 3-day release cooldown. Patch and minor updates auto-merge after all required checks pass; majors need review. React/React Native and Expo SDK majors are excluded and tracked by a monthly upgrade-check issue. | Owner request for automatic patching. CI's `expo install --check` blocks updates that break Expo SDK alignment. | Accepted | Owner |
+| D16 | 2026-12-15 | MVP covers verified USD-quoted U.S. exchange-listed ADRs only. No ordinary shares, ETFs, OTC receipts or non-U.S. listings. Keep USD as the default and retain supported base-currency conversion. | Owner confirmed the narrower listing scope without dropping FX. | Accepted | Product |
+| D17 | 2026-12-15 | The first data-backed version is owner-only. Tiingo plan is undecided: no live access until the plan and coverage are verified, and no durable Tiingo storage without explicit permission. | Owner confirmed personal use first. Prevents assuming retention or distribution rights. | Accepted | Owner |
 
 ## Open questions
 
 | ID | Question | Why it matters | Proposed default / next step | Owner | Blocking? |
 |---|---|---|---|---|---|
-| Q1 | Which Tiingo plan and written rights cover display to other people, storage, CSV export and derived series? | Tiingo ToS §§1.6 and 7.3: self-serve data is internal-use only; Starter forbids persistent storage. | Run privately for the key holder only. Request a redistribution quote and written terms before any shared deployment. | Owner/Legal | **Yes**, for any non-personal use |
-| Q2 | Which exchanges beyond Tiingo's US and Chinese coverage are needed? | "Any major exchange" is not met by Tiingo alone. | Ship US + China listings that pass verification; evaluate a second licensed provider behind the same interface. | Product/Data | Yes, for a broad-coverage claim |
+| Q1 | Which Tiingo plan will the owner use, and what does it allow for access, storage and exports? | Tiingo ToS §§1.6 and 7.3: Starter and trials prohibit durable storage; self-serve is not a redistribution licence. | Confirm the terms and quotas before enabling live data. No Tiingo storage or export without permission, and no shared use without written redistribution rights. | Owner/Data | Yes for live Tiingo; not for offline work |
+| Q2 | Which markets are in the MVP? | Listing venue is separate from the issuer’s home country. | Resolved by D16: U.S. exchange-listed ADRs only. | Product | Resolved |
 | Q3 | Where do authoritative exchange holiday calendars come from? | Needed to tell closed sessions from missing data. | Use a licensed or official calendar per exchange; until then, label gaps "no observation" without claiming holidays. | Data | Yes, for slice 2 gap labels |
 | Q4 | Hosting, budget, alert channel and on-call? | Deployment, monitoring and CD. | Private use first; choose a host before any shared beta. | Owner | Yes, before deployment |
 | Q5 | Chart renderer and image export? | Accessibility, performance and export reliability on all platforms. | Prototype `react-native-svg` in slice 3; image export only if reliable. | Engineering | No |
 | Q6 | Is SEO a hard requirement? | Would justify a Next.js web client. | No for MVP. | Product | No |
 | Q7 | Code licence for the repository? | Required before making the repository public. | Resolved by D14: MIT. | Owner | Resolved |
 | Q8 | Is GitHub Code Security available for private CodeQL? | CodeQL on private repos needs it. | Resolved by D14: the public repo runs CodeQL at no cost. | Owner | Resolved |
+| Q9 | Which U.S. ADRs are verified in the chosen Tiingo plan, and how does the provider handle ADR corporate actions? | Advertised U.S. coverage is not evidence of a specific listing, price history, or adjustment basis. | Validate instrument type and mapping against official or licensed listing records, then reconcile a small set of representative ADRs under the chosen plan. | Data | Yes for a live catalogue; not for offline tests |

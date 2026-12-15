@@ -6,7 +6,7 @@
 
 Market data must sit behind swappable adapters with one production adapter (Tiingo) and one clearly-marked dev-only adapter. A terms review on 2026-12-15 found:
 
-- Tiingo EOD offers split- and dividend-adjusted closes (CRSP method) for US venues and the Shanghai and Shenzhen exchanges.
+- Tiingo EOD advertises split- and dividend-adjusted closes for U.S. venues; this does not establish coverage or treatment of individual ADRs.
 - Tiingo self-serve plans are internal use only (ToS §7.3). Starter and trial plans may not persist data or derived products (§1.6(a)). Derived products may be shared only if they cannot be used to reconstruct the data (§1.6(c)).
 - Tiingo's search endpoint is beta and not recommended for production.
 - A candidate unofficial web source (Stooq) now serves a browser-verification challenge; automating around it would be circumvention.
@@ -20,8 +20,8 @@ Market data must sit behind swappable adapters with one production adapter (Tiin
 
 ## Consequences
 
-- MVP coverage is US and Chinese listings only; broader coverage needs a second licensed provider (Q2).
-- Until Q1 is resolved, the app is for the key holder's own use.
+- MVP coverage is verified USD-quoted ADRs on U.S. exchanges only (D16). The initial data-backed app is for the owner’s personal use only.
+- The Tiingo plan is undecided. Confirm account permissions and representative ADR coverage before any live use (Q1, Q9); do not assume the account permits persistence.
 - On Starter, every view refetches, so the 50 requests/hour limit is tight.
 
 ## Alternatives

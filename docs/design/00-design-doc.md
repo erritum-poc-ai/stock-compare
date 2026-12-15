@@ -6,7 +6,7 @@
 | Authors | AI drafting assistant; product owner to confirm |
 | Created | 2026-12-15 |
 | Status | Draft for review |
-| Revision | 1.0 |
+| Revision | 1.1 |
 | Reviewers | Product owner, engineering, data/licensing, accessibility and security (to assign) |
 | Applies to | Web, Android, iOS, and the market-data API |
 
@@ -14,7 +14,7 @@ This is a Google-inspired design doc, not an official Google or company document
 
 ## Problem, goals, and non-goals
 
-Trading histories differ in length, currency, market hours, and handling of corporate actions. A comparison of raw closing prices can misstate both performance and risk. Let a user find listed stocks, compare like-for-like growth over a common period, and inspect the observations and methodology behind the chart. Broad major-exchange discovery is the product goal, not a launch coverage claim. Ship only listings with verified data and rights.
+Trading histories differ in length and in how corporate actions are reflected. The MVP compares USD-quoted American Depositary Receipts (ADRs) listed on U.S. exchanges. A foreign issuer can qualify through its U.S. ADR; its home-market shares cannot. Exclude ordinary shares, ETFs, OTC receipts and all non-U.S. listings. Ship only ADRs with verified listing identity, data and rights. The first data-backed version is for the owner’s personal use, not a shared or public deployment.
 
 This is an analysis tool. It does not place trades, recommend investments, forecast prices, track portfolios, require accounts, or provide an official benchmark. Intraday, complete exchange coverage, and SEO are not MVP promises.
 
@@ -22,10 +22,10 @@ This is an analysis tool. It does not place trades, recommend investments, forec
 
 | ID | MVP requirement |
 |---|---|
-| F1 | Search verified listings by ticker/name and exchange. Show exchange, quote currency, calendar, and coverage limits. |
-| F2 | Compare 1–10 stocks on a single-axis, base-100 total-return chart. Derive common start from data; distinguish closed sessions, missing data, and dates outside coverage. Offer a labelled common-overlap option. |
+| F1 | Search verified U.S. exchange-listed ADRs by ticker/name and exchange. Show exchange, quote currency, calendar, and coverage limits. |
+| F2 | Compare 1–10 ADRs on a single-axis, base-100 total-return chart. Derive common start from data; distinguish closed sessions, missing data, and dates outside coverage. Offer a labelled common-overlap option. |
 | F3 | Report total return, CAGR, annualized volatility, max drawdown, and best/worst daily periods. Explain measurement window, assumptions, and incompatibilities. |
-| F4 | Offer local-currency and selected base-currency views with an explicit FX convention and no hidden interpolation. |
+| F4 | Offer USD returns by default and conversion to a supported base currency with an explicit FX convention and no hidden interpolation. |
 | F5 | Provide a text summary and equivalent observation table on all platforms. Export the plotted rows with provenance to rights-cleared CSV. Add image export only if reliability and rights are verified. |
 | F6 | Share a versioned URL containing series, range, and options, not personal data, prices, or credentials. |
 | F7 | Display loading, empty, stale, partial, and failure states, with attribution and an analysis-only notice. |
@@ -73,7 +73,7 @@ A verified catalogue answers search without hitting Tiingo per keystroke. The AP
 | 4. Compare | Common start/end, overlaps, FX, link round-trip including native |
 | 5. Export | Rights checks, CSV parity and safety; image evaluation; release review |
 
-Tiingo’s published EOD coverage is primarily US and Chinese markets, and its self-serve products are not a public distribution licence. Obtain plan-specific written rights and coverage evidence before public staging. If not obtainable, use only authorized local data for private review and evaluate an additional licensed feed. Other risks are calendar ambiguity, adjusted-price revisions, and native/web accessibility differences. See [decisions and open questions](./open-questions.md) for the approval and launch gates.
+Tiingo’s general U.S. EOD coverage does not establish coverage of specific ADRs. Verify the catalogue and exact plan before using live data. Until confirmed, use offline fixtures or permitted local development data; do not persist Tiingo raw or derived data by default. A public source repository does not grant permission to serve market data, and shared use is outside the first release. Other risks are calendar ambiguity, adjusted-price revisions, and native/web accessibility differences. See [decisions and open questions](./open-questions.md) for the approval and launch gates.
 
 ## Detailed designs
 

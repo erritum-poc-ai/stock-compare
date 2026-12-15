@@ -23,7 +23,7 @@ Clients need one stable, validated contract regardless of the data vendor. The A
 | Slice | Endpoint | Purpose |
 |---|---|---|
 | Scaffold | `GET /healthz` | Process liveness only; reports nothing about data freshness. |
-| 1 | `GET /v1/listings?q=&exchange=&cursor=` | Search the verified catalogue (never the provider's beta search). |
+| 1 | `GET /v1/listings?q=&exchange=&cursor=` | Search the verified U.S. exchange-listed ADR catalogue (never the provider's beta search). Apply the same eligibility check to listing details, comparisons and export. |
 | 1 | `GET /v1/listings/{listingId}` | Metadata, calendar, coverage, and limitations. |
 | 2 | `GET /v1/listings/{listingId}/observations?from=&to=` | Adjusted closes for one listing, where rights permit display. |
 | 3–4 | `POST /v1/comparisons` | Body: listing IDs, range, mode, base currency. Returns the chart spec, metrics, table rows, warnings and provenance. `POST` keeps a validated body; it is read-only and idempotent. |
@@ -32,7 +32,7 @@ Clients need one stable, validated contract regardless of the data vendor. The A
 
 ## Share-state contract
 
-The client encodes state in the app URL, not on the server: `/compare?v=1&ids=XNAS:AAPL,XSHG:600519&from=2020-01-01&to=2026-12-01&mode=common-start&ccy=USD`. Parsing uses the same Zod schema as `POST /v1/comparisons`; invalid or unknown parameters produce a visible message and are not silently dropped. Links contain no prices, metrics, or credentials. They reproduce parameters, not a frozen dataset: if the source revises history, the result can change, and the view shows retrieval dates.
+The client encodes state in the app URL, not on the server. Illustrative only, not verified Tiingo coverage: `/compare?v=1&ids=XNYS:TSM,XNYS:SONY&from=2020-01-01&to=2026-12-01&mode=common-start&ccy=EUR`. USD is the default; the `ccy` parameter selects the comparison currency, not a listing venue. A link does not grant access to the owner's data-backed app. Parsing uses the same Zod schema as `POST /v1/comparisons`; invalid or unknown parameters produce a visible message and are not silently dropped. Links contain no prices, metrics, or credentials. They reproduce parameters, not a frozen dataset: if the source revises history, the result can change, and the view shows retrieval dates.
 
 ## Alternatives
 

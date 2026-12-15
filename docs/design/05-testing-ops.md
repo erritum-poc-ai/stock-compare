@@ -53,4 +53,4 @@ No app has yet been launched on an emulator, simulator, or device.
 
 ## Release gates
 
-Public release requires: written data rights (Q1), verified coverage note, hosting and alerting (Q4), accessibility walkthrough, source reconciliation, and a privacy note.
+The first, personal-use version requires verified ADR coverage, confirmed Tiingo plan rights (Q1), and source reconciliation before using real data. Test that ordinary shares, OTC receipts and non-U.S. listings are rejected, including by direct ID or link; exercise USD and converted views. When persistence is not permitted, test that raw and derived data are not retained. A later shared or public deployment also requires written redistribution rights, an approved host and alerting (Q4), accessibility walkthroughs, and a privacy note.
