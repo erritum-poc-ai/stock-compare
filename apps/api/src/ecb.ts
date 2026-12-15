@@ -3,6 +3,11 @@ import { type EuroReferenceRate, maxCarryDays } from '@stock-compare/core/fx';
 import { type Fetch, getText, UpstreamError } from './upstream.ts';
 
 const origin = 'https://data-api.ecb.europa.eu';
+const firstReferenceDate = '1999-01-04';
+// The ECB can time out on a single multi-decade query. Bound each request to
+// roughly five years and limit the number of concurrent requests per comparison.
+const daysPerRequest = 1_826;
+const concurrentRequests = 3;
 
 export interface FxSource {
   /** ECB euro reference rates for `currencies` (excluding EUR) covering the range. */
@@ -24,26 +29,55 @@ export function createEcbSource(fetchImpl: Fetch = fetch): FxSource {
       if (wanted.length === 0) return [];
       if (!wanted.every((c) => /^[A-Z]{3}$/.test(c))) throw new UpstreamError('ecb', 'invalid');
 
-      const url = new URL(`/service/data/EXR/D.${wanted.join('+')}.EUR.SP00.A`, origin);
-      url.search = new URLSearchParams({
-        startPeriod: addDays(from, -maxCarryDays),
-        endPeriod: to,
-        format: 'csvdata',
-        detail: 'dataonly',
-      }).toString();
-      const text = await getText(fetchImpl, {
-        source: 'ecb',
-        url,
-        headers: { Accept: 'text/csv' },
-        allowedOrigin: origin,
-        timeoutMs: 20_000,
-        maxBytes: 32 * 1024 * 1024,
-        // The ECB API answers 404 when the range has no observations.
-        emptyStatuses: [404],
-      });
-      return text === undefined ? [] : parseEcbCsv(text, new Set(wanted));
+      // There are no ECB euro reference rates before 1999 or for future dates.
+      const today = new Date().toISOString().slice(0, 10);
+      const end = to < today ? to : today;
+      let start = from <= firstReferenceDate ? firstReferenceDate : addDays(from, -maxCarryDays);
+      if (start < firstReferenceDate) start = firstReferenceDate;
+
+      const rates: EuroReferenceRate[] = [];
+      const wantedSet = new Set(wanted);
+      while (start <= end) {
+        const batch: Promise<EuroReferenceRate[]>[] = [];
+        while (batch.length < concurrentRequests && start <= end) {
+          const limit = addDays(start, daysPerRequest - 1);
+          const through = end < limit ? end : limit;
+          batch.push(fetchRates(fetchImpl, wantedSet, start, through));
+          start = addDays(through, 1);
+        }
+        for (const rows of await Promise.all(batch)) {
+          for (const rate of rows) rates.push(rate);
+        }
+      }
+      return rates;
     },
   };
+}
+
+async function fetchRates(
+  fetchImpl: Fetch,
+  currencies: ReadonlySet<string>,
+  from: CivilDate,
+  to: CivilDate,
+): Promise<EuroReferenceRate[]> {
+  const url = new URL(`/service/data/EXR/D.${[...currencies].join('+')}.EUR.SP00.A`, origin);
+  url.search = new URLSearchParams({
+    startPeriod: from,
+    endPeriod: to,
+    format: 'csvdata',
+    detail: 'dataonly',
+  }).toString();
+  const text = await getText(fetchImpl, {
+    source: 'ecb',
+    url,
+    headers: { Accept: 'text/csv' },
+    allowedOrigin: origin,
+    timeoutMs: 20_000,
+    maxBytes: 32 * 1024 * 1024,
+    // The ECB API answers 404 when the range has no observations.
+    emptyStatuses: [404],
+  });
+  return text === undefined ? [] : parseEcbCsv(text, currencies);
 }
 
 /** Parses `detail=dataonly` CSV, whose fields contain no quotes or commas. */
