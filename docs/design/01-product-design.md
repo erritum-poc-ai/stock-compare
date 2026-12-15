@@ -10,7 +10,7 @@ A person comparing stocks wants to know what grew more, how much the path varied
 
 | ID | User experience |
 |---|---|
-| F1 | Search U.S. exchange-listed ADRs by ticker or issuer, filter by exchange, and distinguish similarly named listings. Label the instrument as an ADR. Show MIC/exchange name, quote currency, active/delisted status when verified, market calendar, and date coverage. |
+| F1 | Search U.S. exchange-listed common stocks and ADRs by ticker or issuer, filter by exchange, and distinguish similarly named listings. Label each instrument as common stock or ADR. Show MIC/exchange name, quote currency, active/delisted status when verified, market calendar, and date coverage. |
 | F2 | Add up to ten distinct listings, remove by name, choose an inclusive date range, and optionally select **Common overlap only**. Show requested and applied dates and per-listing coverage. |
 | F3–F4 | Label basis **USD (as traded)** or **Converted to [currency]**, index base and actual dates. Explain missing/incompatible units and why metrics are unavailable. Do not offer dual axes. |
 | F5–F6 | Offer an equivalent table, source-labelled CSV, and share link. Show the selected basis, calendar notes, and FX reference dates in details. |
@@ -38,9 +38,9 @@ flowchart LR
 
 ## Data and UI flows
 
-- Search requires no registration. The initial data-backed app is for the owner only. Explain that ordinary shares, OTC receipts and non-U.S. listings are out of scope. If there is no match, show the verified coverage page, not a claim that the exchange has no such listing.
+- Search requires no registration. The initial data-backed app is for the owner only. Explain that ETFs, OTC securities and non-U.S. listings are out of scope. If there is no match, show the verified coverage page, not a claim that the exchange has no such listing.
 - A chart starts at the first shared usable observation on or after the computed lower bound. In the default view, show individual tails after the comparable metrics end; **Common overlap only** trims to the shared end, without concealing internal gaps. Mark actual shared endpoints on the chart and metrics. Describe closed sessions in the table; break the line on missing expected data.
-- All supported listings trade in USD. Base-currency conversion changes how the ADR’s returns are expressed; it neither tracks the underlying foreign share nor removes the issuer’s currency exposure. Show normalized growth only on the shared axis, including the 100 reference, zero and all plotted extrema. Do not plot monetary quantities on that axis.
+- All supported listings trade in USD. Base-currency conversion changes how the listing’s returns are expressed; it does not remove the issuer’s currency exposure or substitute the foreign shares underlying an ADR. Show normalized growth only on the shared axis, including the 100 reference, zero and all plotted extrema. Do not plot monetary quantities on that axis.
 - Include a compact text summary (basis, window, noteworthy values and gaps). The table exposes every plotted observation and gap reason in readable date order, with pagination, column labels and keyboard navigation. Do not require hover or color to identify a series; use labels and line styles or isolate a series.
 - Use native adaptive primitives and semantic web markup as needed. Keep 48dp touch targets, visible focus, high contrast, real text with scaling, and announcements for result counts, selection and errors. No animated transitions or chart motion by default. No Material Design 3 adoption at scaffold.
 

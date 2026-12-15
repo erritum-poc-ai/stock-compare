@@ -1,6 +1,6 @@
 # Stock Compare
 
-Compare historical performance, total return and risk for U.S. exchange-listed American Depositary Receipts (ADRs) on iOS, Android and web. The planned MVP shows USD returns by default and supports conversion to a selected base currency.
+Compare historical performance, total return and risk for U.S. exchange-listed common stocks and American Depositary Receipts (ADRs) on iOS, Android and web. The planned MVP shows USD returns by default and supports conversion to a selected base currency.
 
 **Status:** scaffold for design review. There is no market-data feature yet. This app is for analysis only. It gives no investment advice and does not trade.
 
