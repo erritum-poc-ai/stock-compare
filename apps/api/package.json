@@ -1,0 +1,20 @@
+{
+  "name": "@stock-compare/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch src/server.ts",
+    "build": "esbuild src/server.ts --bundle --platform=node --target=node26 --format=esm --outfile=dist/server.mjs",
+    "start": "node dist/server.mjs"
+  },
+  "dependencies": {
+    "@hono/node-server": "2.1.12",
+    "@stock-compare/core": "workspace:*",
+    "hono": "5.0.3",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

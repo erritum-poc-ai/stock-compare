@@ -1,0 +1,20 @@
+{
+  "expo": {
+    "name": "Stock Compare",
+    "slug": "stock-compare",
+    "version": "0.1.0",
+    "scheme": "stockcompare",
+    "platforms": ["ios", "android", "web"],
+    "plugins": ["expo-router"],
+    "ios": {
+      "bundleIdentifier": "dev.stockcompare.app"
+    },
+    "android": {
+      "package": "dev.stockcompare.app"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    }
+  }
+}

@@ -1,0 +1,50 @@
+# Contributing to Stock Compare
+
+This project follows Google-inspired engineering practices: design docs before features, small reviewable changes, and checks that run the same locally and in CI. It is not an official Google project and does not claim full compliance with any Google style guide.
+
+## Before you write feature code
+
+1. Read every file in [`docs/design/`](./docs/design/) and the [ADRs](./docs/adr/).
+2. Check [open questions](./docs/design/open-questions.md) for blockers that affect your change (especially Q1, data rights).
+3. If your change alters an accepted decision, add a superseding ADR and a new decision-log row. Do not rewrite accepted records.
+
+## Setup
+
+Requirements: Node 26.14 (see `.nvmrc`) and pnpm 12.28 (`packageManager` in `package.json`).
+
+```sh
+pnpm install --frozen-lockfile
+pnpm dev:api        # API on http://127.0.0.1:3000 (GET /healthz)
+pnpm web            # Expo web
+pnpm android        # Requires Android SDK and JDK 17+
+pnpm ios            # Requires macOS and Xcode
+```
+
+## Checks
+
+Run all of these before pushing. CI runs the same commands.
+
+| Command | Purpose |
+|---|---|
+| `pnpm format:check` | Prettier (Markdown is excluded; review prose by hand) |
+| `pnpm lint` | ESLint with type-aware rules, including `no-floating-promises` and `no-misused-promises` |
+| `pnpm typecheck` | `tsc --noEmit` for the API, core and client |
+| `pnpm test` | Vitest |
+| `pnpm security:secrets` | Secretlint |
+| `pnpm security:audit` | `pnpm audit --audit-level high` |
+| `pnpm build` | API bundle plus web, Android and iOS JavaScript exports |
+
+## Rules
+
+- Strict TypeScript. Validate every external boundary (config, HTTP, provider data, URL state, storage) with Zod.
+- Financial calculations live in `packages/core`, are pure, and are tested against hand-computed values.
+- Adapter tests use recorded or hand-written fixtures only. Never call a live provider in tests or CI.
+- Secrets live in server environment variables only. Never use `EXPO_PUBLIC_` for credentials and never commit `.env` files or market data.
+- Do not scrape websites for data or work around anti-bot controls.
+- Report verification honestly: say which platforms you actually built and ran.
+
+## Commits and reviews
+
+- One logical change per commit, with a message that explains why.
+- Pull requests need passing CI and a description of how the change was verified.
+- GitHub Actions are pinned to full commit SHAs; update them deliberately.

@@ -1,0 +1,13 @@
+# Review authored prose and machine-generated artifacts separately.
+**/*.md
+**/pnpm-lock.yaml
+**/node_modules/**
+**/dist/**
+**/coverage/**
+**/.expo/**
+**/expo-env.d.ts
+**/__snapshots__/**
+**/fixtures/recorded/**
+**/.local/**
+apps/client/android/**
+apps/client/ios/**

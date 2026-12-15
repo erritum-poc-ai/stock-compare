@@ -1,0 +1,52 @@
+# Stock Compare: testing and operations
+
+**Status:** Draft for review. **Owner:** Engineering. **Reviewers:** QA, security, accessibility, data. **Audience:** contributors, reviewers, and operators.
+
+## Goals and non-goals
+
+Prove correctness with offline, repeatable tests and report platform coverage honestly. No live provider calls in CI. No claim that a platform works until it has been built and run there.
+
+## Test strategy
+
+| Layer | What | Tooling |
+|---|---|---|
+| Calculations | Index, total return, CAGR, volatility, drawdown, best/worst periods, FX conversion, common period. Hand-computed references; edge cases for missing data, single point, splits, currency mismatch, different calendars. | Vitest |
+| Adapters | Parsing, validation, and error handling against recorded or hand-written fixtures (see licence limits in [data design](./03-data-design.md)). Never live calls. | Vitest |
+| API | Schemas, limits, error codes, request IDs, rights enforcement, last-good preservation on refresh failure. | Vitest + `app.request` |
+| Client | URL round-trip, table/chart parity, states; web E2E for the critical journey. | Vitest; Playwright when the first UI slice lands |
+| Accessibility | Automated checks on web, plus manual keyboard, VoiceOver, TalkBack, and web screen-reader walkthroughs before release. | axe (web), manual |
+
+## CI/CD (GitHub Actions)
+
+`ci.yml` runs on every push and pull request:
+
+1. **Verify and bundle:** frozen install, `format:check`, `lint` (type-aware), `typecheck`, `test`, Secretlint, `pnpm audit --audit-level high`, then `pnpm build` (API bundle plus web, Android and iOS JavaScript exports).
+2. **Android APK:** `expo prebuild` and Gradle `assembleRelease` on Ubuntu. Signed with the generated development keystore, so it is a test artifact, not a store build.
+3. **iOS simulator build:** `expo prebuild`, CocoaPods and `xcodebuild` on a macOS runner with code signing disabled. It proves the iOS project compiles; it is not a device or App Store build.
+
+`codeql.yml` runs JavaScript/TypeScript and Actions analysis. On a private repository it only runs if the repository variable `ENABLE_CODEQL` is `true`, because code scanning on private repositories requires GitHub Code Security.
+
+**Delivery (the CD part):** pushes to the default branch publish the web/API bundles, the development APK, and the simulator app as workflow artifacts kept for 14 days. There is no automatic deployment to a public host. Deployment is blocked on Q1 (data rights) and Q4 (hosting) in [open questions](./open-questions.md); add a deploy job with a protected environment and approval once both are resolved.
+
+Action references are pinned to full commit SHAs; update them deliberately.
+
+## Observability
+
+- Structured JSON logs with a server-generated request ID, status, and duration; no tokens, IPs, query strings or market data.
+- When ingestion lands: per-dataset freshness (last success, last attempt, row count, checksum), refresh failure counters, and an alert when a refresh fails or data passes its staleness threshold. The alert channel is decided with hosting (Q4).
+- Failed refreshes never replace last-good data.
+
+## Platform verification log
+
+| Date | Platform | Evidence | Result |
+|---|---|---|---|
+| 2026-12-15 | Web, Android, iOS JS bundles | `pnpm build` on Windows | Exported all three bundles |
+| 2026-12-15 | API runtime | Built `dist/server.mjs` started on loopback; `GET /healthz` → 200, unknown path → typed 404, invalid `PORT` fails at startup | Passed |
+| 2026-12-15 | Android native | Local Gradle `assembleRelease` on Windows (JBR 25, SDK 37, NDK 27.1) | **Failed** in the `react-native-worklets` CMake step (`ninja: manifest 'build.ninja' still dirty`) with object paths at the 250-character Windows limit. Environment issue, not app code; the Linux CI job is the Android native evidence. Fix locally with a shorter checkout path or long-path support. |
+| 2026-12-15 | iOS native | Not buildable on Windows; first evidence will come from the GitHub macOS job | Unverified locally |
+
+No app has yet been launched on an emulator, simulator, or device.
+
+## Release gates
+
+Public release requires: written data rights (Q1), verified coverage note, hosting and alerting (Q4), accessibility walkthrough, source reconciliation, and a privacy note.

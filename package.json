@@ -1,0 +1,36 @@
+{
+  "name": "stock-compare",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@12.28.0",
+  "engines": {
+    "node": "^26.14.0"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @stock-compare/client start",
+    "web": "pnpm --filter @stock-compare/client web",
+    "android": "pnpm --filter @stock-compare/client android",
+    "ios": "pnpm --filter @stock-compare/client ios",
+    "dev:api": "pnpm --filter @stock-compare/api dev",
+    "build": "pnpm build:api && pnpm --filter @stock-compare/client build",
+    "build:api": "pnpm --filter @stock-compare/api build",
+    "build:web": "pnpm --filter @stock-compare/client build:web",
+    "format:check": "prettier --check .",
+    "format:fix": "prettier --write .",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit && pnpm --filter @stock-compare/client typecheck",
+    "test": "vitest run",
+    "security:secrets": "secretlint --maskSecrets \"**/*\"",
+    "security:audit": "pnpm audit --audit-level high"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "26.6.12",
+    "eslint": "10.17.0",
+    "prettier": "3.10.3",
+    "secretlint": "14.1.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.76.0",
+    "vitest": "5.1.2"
+  }
+}

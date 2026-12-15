@@ -1,0 +1,28 @@
+packages:
+  - apps/*
+  - packages/*
+
+allowBuilds:
+  esbuild: true
+
+# Limit the advisory fix to Expo's build-time fingerprint dependency.
+overrides:
+  '@expo/fingerprint@0.22.0>minimatch': 11.0.12
+
+# Added by pnpm on first install for pinned releases younger than the default
+# minimum release age. Review and remove once these versions age out (decision D13).
+minimumReleaseAgeExclude:
+  - '@hono/node-server@2.1.12'
+  - '@types/react@19.3.4'
+  - '@typescript-eslint/eslint-plugin@8.76.0'
+  - '@typescript-eslint/parser@8.76.0'
+  - '@typescript-eslint/project-service@8.76.0'
+  - '@typescript-eslint/scope-manager@8.76.0'
+  - '@typescript-eslint/tsconfig-utils@8.76.0'
+  - '@typescript-eslint/type-utils@8.76.0'
+  - '@typescript-eslint/types@8.76.0'
+  - '@typescript-eslint/typescript-estree@8.76.0'
+  - '@typescript-eslint/utils@8.76.0'
+  - '@typescript-eslint/visitor-keys@8.76.0'
+  - hono@5.0.3
+  - typescript-eslint@8.76.0
