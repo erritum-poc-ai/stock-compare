@@ -1,6 +1,6 @@
 // Synthetic, hand-written protocol cases for tests only. Not market data.
 import { comparisonResponseSchema, statusResponseSchema } from '@stock-compare/core/comparison-api';
-import { addDays } from '@stock-compare/core/dates';
+import { addDays, daysBetween } from '@stock-compare/core/dates';
 import { errorResponseSchema } from '@stock-compare/core/errors';
 import {
   listingResponseSchema,
@@ -10,7 +10,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { createApp } from './app.ts';
 import { RequestBudget } from './budget.ts';
 import { catalogue } from './catalogue.ts';
-import type { FxSource } from './ecb.ts';
+import { createEcbSource, type FxSource } from './ecb.ts';
+import type { Fetch } from './upstream.ts';
 import type { PriceSource } from './tiingo.ts';
 
 function syntheticPrices(): PriceSource & { calls: string[] } {
@@ -126,6 +127,54 @@ describe('POST /v1/comparisons', () => {
     expect(euroRates).toHaveBeenCalledWith(['USD', 'JPY'], body.from, body.to);
     expect(result.basis.label).toBe('Converted to JPY');
     expect(result.provenance.map((p) => p.source)).toEqual(['tiingo', 'ecb']);
+  });
+
+  it('loads a Max-range AUD comparison when ECB cannot serve the whole range at once', async () => {
+    const fixDates = ['2026-12-11', '2026-12-14'];
+    const prices: PriceSource = {
+      adjustedCloses: () =>
+        Promise.resolve(fixDates.map((date, i) => ({ date, adjClose: 10 + i }))),
+    };
+    const ranges: { start: string; end: string }[] = [];
+    const fetchImpl: Fetch = (input) => {
+      const url = new URL(input instanceof Request ? input.url : input);
+      const start = url.searchParams.get('startPeriod') ?? '';
+      const end = url.searchParams.get('endPeriod') ?? '';
+      ranges.push({ start, end });
+      // Simulate the provider failing on a single multi-decade query.
+      if (daysBetween(start, end) >= 1_826) {
+        return Promise.resolve(new Response(null, { status: 504 }));
+      }
+      const lines = fixDates
+        .filter((date) => start <= date && date <= end)
+        .flatMap((date) => [`USD,${date},1.25`, `AUD,${date},2`]);
+      return Promise.resolve(
+        lines.length > 0
+          ? new Response(['CURRENCY,TIME_PERIOD,OBS_VALUE', ...lines].join('\n'))
+          : new Response(null, { status: 404 }),
+      );
+    };
+    const app = createApp({ prices, fx: createEcbSource(fetchImpl) });
+    const response = await post(app, {
+      listingIds: ['XNAS:AAPL', 'XNAS:TSLA', 'XNAS:NVDA'],
+      from: '1990-01-01',
+      to: '2026-12-15',
+      mode: 'common-overlap',
+      currency: 'AUD',
+    });
+
+    expect(response.status).toBe(200);
+    const result = comparisonResponseSchema.parse(await response.json());
+    expect(result.basis.label).toBe('Converted to AUD');
+    expect(result.series.map((s) => s.points.map((point) => point.fxFixDate))).toEqual(
+      Array.from({ length: 3 }, () => fixDates),
+    );
+    expect(ranges).toHaveLength(6);
+    expect(ranges[0]?.start).toBe('1999-01-04');
+    expect(ranges.at(-1)?.end).toBe('2026-12-15');
+    expect(ranges.slice(1).map((range) => range.start)).toEqual(
+      ranges.slice(0, -1).map((range) => addDays(range.end, 1)),
+    );
   });
 
   it('refuses an over-budget comparison before any upstream call', async () => {
