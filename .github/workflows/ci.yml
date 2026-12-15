@@ -118,6 +118,11 @@ jobs:
       - name: Tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm test
+      # Offline, synthetic integration and load checks (#33). They assert correctness, quota and
+      # concurrency bounds only; latency varies too much on shared runners to gate on.
+      - name: Integration and stress checks
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm test:stress
       # `pnpm dev:api` runs TypeScript directly with Node's type stripping, which the esbuild
       # bundle below doesn't exercise (D32). Start it from source and check it answers.
       - name: API starts from source

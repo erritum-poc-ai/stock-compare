@@ -20,6 +20,7 @@
     "lint": "oxlint",
     "typecheck": "tsc --noEmit && pnpm --filter @stock-compare/client typecheck",
     "test": "vitest run",
+    "test:stress": "pnpm --filter @stock-compare/api stress",
     "security:secrets": "secretlint --maskSecrets \"**/*\"",
     "security:audit": "pnpm audit --audit-level high"
   },

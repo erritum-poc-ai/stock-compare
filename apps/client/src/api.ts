@@ -24,8 +24,9 @@ interface Schema<T> {
  * API origin. `EXPO_PUBLIC_API_URL` overrides it (it is a public address, not a
  * credential). The Android emulator reaches the host's loopback at 10.0.2.2.
  */
-// Expo inlines EXPO_PUBLIC_* variables at build time.
-const configuredUrl = (process.env as Record<string, string | undefined>).EXPO_PUBLIC_API_URL;
+// Expo inlines only literal `process.env.EXPO_PUBLIC_*` property accesses.
+declare const process: { env: { EXPO_PUBLIC_API_URL?: string } };
+const configuredUrl = process.env.EXPO_PUBLIC_API_URL;
 export const apiBaseUrl =
   configuredUrl ?? (Platform.OS === 'android' ? 'http://10.0.2.2:3000' : 'http://127.0.0.1:3000');
 

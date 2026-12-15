@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "node --watch src/server.ts",
     "build": "esbuild src/server.ts --bundle --platform=node --target=node26 --format=esm --outfile=dist/server.mjs",
-    "start": "node dist/server.mjs"
+    "start": "node dist/server.mjs",
+    "stress": "node scripts/stress.ts",
+    "stress:web": "node scripts/stress.ts --web"
   },
   "dependencies": {
     "@hono/node-server": "2.1.12",
