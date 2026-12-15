@@ -26,6 +26,13 @@ Prove correctness with offline, repeatable tests and report platform coverage ho
 
 The verify job also runs `expo install --check` so dependency updates cannot drift from the Expo SDK.
 
+**Build-time controls (issue #5):**
+
+- **Documentation fast path.** A `Classify changes` job lists the PR's files, including old paths of renames. `scripts/ci/native-build-scope.ts` (unit-tested) marks the PR documentation-only when every path is under `docs/`, ends in `.md`, or is `LICENSE`. The Android and iOS jobs are then skipped, which GitHub reports as passing required checks under the same names. Any other path, an empty or truncated file list, a failed classification, and every non-PR event (push to `main`, merge queue, schedule, manual) run the full native builds.
+- **Superseded runs.** A newer push to the same PR cancels the older run. `main`, merge-queue and scheduled runs are never cancelled.
+- **Caches.** Android uses Gradle dependency caching (`setup-gradle`, open-source `basic` provider) and ccache for CMake. iOS uses ccache (`USE_CCACHE=1`) plus React Native prebuilt tarballs and CocoaPods downloads. Caches hold compiler objects and downloads, never build outputs. They are written only by pushes to `main`; PRs read them. Each native job prints `ccache --show-stats` as evidence.
+- **Not adopted:** single-architecture PR builds, which need an owner decision because they narrow PR coverage, and Debug builds or schedule-only native checks.
+
 `codeql.yml` runs JavaScript/TypeScript and Actions analysis. (It would be skipped on a private fork unless the repository variable `ENABLE_CODEQL` is `true`.)
 
 **Automatic patching:** Dependabot (`.github/dependabot.yml`) opens grouped weekly updates for pnpm packages and Actions after a 3-day cooldown. `dependabot-auto-merge.yml` queues every update for squash merge (D18): patch, minor, major and digest-only (SHA) bumps. It runs on `workflow_run` after CI succeeds because GitHub blocks `pull_request_target` in public repositories by default. It never checks out PR code, and it requires one verified Dependabot commit. The `main` ruleset holds the merge until CI and CodeQL pass. React, React Native and Expo SDK majors are excluded: `dependabot.yml` does not propose them, and the auto-merge workflow refuses them if they appear; `expo-upgrade-check.yml` opens a monthly checklist issue when a new SDK ships.
