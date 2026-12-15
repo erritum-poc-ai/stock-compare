@@ -17,20 +17,19 @@
     "build:web": "pnpm --filter @stock-compare/client build:web",
     "format:check": "prettier --check .",
     "format:fix": "prettier --write .",
-    "lint": "eslint .",
+    "lint": "oxlint",
     "typecheck": "tsc --noEmit && pnpm --filter @stock-compare/client typecheck",
     "test": "vitest run",
     "security:secrets": "secretlint --maskSecrets \"**/*\"",
     "security:audit": "pnpm audit --audit-level high"
   },
   "devDependencies": {
-    "@eslint/js": "10.0.1",
     "@types/node": "26.6.12",
-    "eslint": "10.17.0",
+    "oxlint": "1.97.0",
+    "oxlint-tsgolint": "7.0.2009",
     "prettier": "3.10.3",
     "secretlint": "14.1.0",
-    "typescript": "6.0.3",
-    "typescript-eslint": "8.76.0",
+    "typescript": "7.0.2",
     "vitest": "5.1.2"
   }
 }

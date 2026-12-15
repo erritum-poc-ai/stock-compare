@@ -40,6 +40,6 @@ jobs:
 
           - [ ] Read the SDK ${latest} release notes and upgrade guide
           - [ ] \`pnpm --filter @stock-compare/client exec expo install expo@^${latest}.0.0 --fix\`
-          - [ ] Check Node, TypeScript and typescript-eslint compatibility
+          - [ ] Check Node, TypeScript and Oxlint (oxlint-tsgolint) compatibility
           - [ ] Update ADR 0001 / decision log if versions or policy change
           - [ ] CI green, including the Android and iOS native builds"

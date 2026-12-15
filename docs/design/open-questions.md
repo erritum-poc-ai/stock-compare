@@ -5,7 +5,7 @@
 | Document | Decision log and open questions |
 | Parent | [Master design](./00-design-doc.md) |
 | Status | Draft for review |
-| Revision | 1.3 |
+| Revision | 1.4 |
 | Owner | Product owner (to confirm) |
 
 Never rewrite an accepted decision; add a new row that supersedes it.
@@ -21,7 +21,7 @@ Never rewrite an accepted decision; add a new row that supersedes it.
 | D5 | 2026-12-15 | Base-100 total-return index from adjusted closes; ACT/365.25 CAGR; sample volatility of daily log returns annualized by observed frequency. See [ADR 0004](../adr/0004-calculation-methodology.md). | Readable, standard, and calendar-aware. | Proposed | Data |
 | D6 | 2026-12-15 | Common start = latest first-available date; common-overlap mode keeps only shared dates. See [ADR 0005](../adr/0005-common-period.md). | Like-for-like comparison without hardcoded dates. | Proposed | Data/Product |
 | D7 | 2026-12-15 | No Material Design 3 for MVP; neutral accessible components with platform conventions. | Avoids an extra UI dependency; M3 can be added later via an ADR. | Proposed | Design |
-| D8 | 2026-12-15 | TypeScript 6.0.3, not 7.0. | typescript-eslint 8.76 supports TypeScript below 6.1, and type-aware `no-floating-promises` is required. | Accepted for scaffold | Engineering |
+| D8 | 2026-12-15 | TypeScript 6.0.3, not 7.0. | typescript-eslint 8.76 supports TypeScript below 6.1, and type-aware `no-floating-promises` is required. | Superseded by D23 | Engineering |
 | D9 | 2026-12-15 | pnpm 12.28.0, Node 26.14. | Versions installed and verified on the development machine. | Accepted for scaffold | Engineering |
 | D10 | 2026-12-15 | Scoped override `@expo/fingerprint@0.22.0>minimatch` → 11.0.12. | Fixes two moderate advisories in a build-time dependency; remove when Expo ships a fix. | Accepted for scaffold | Engineering |
 | D11 | 2026-12-15 | GitHub private repository; Actions for verification and artifact delivery only; no public deployment. | Requested CI/CD; licence (Q1) and hosting (Q4) block public deployment. | Superseded by D14 | Owner |
@@ -36,6 +36,7 @@ Never rewrite an accepted decision; add a new row that supersedes it.
 | D20 | 2026-12-15 | The owner uses the Tiingo free **Starter** plan; the first data-backed version stays owner-only. The API runs under the `starter` rights profile ([ADR 0002](../adr/0002-data-providers.md)): Tiingo prices are fetched live for each request, held in memory only for that request, and then discarded. No database, cache, fixture, backup or export holds Tiingo data, and responses are sent with `Cache-Control: no-store`. | Owner confirmed the plan and accepted live-only prices. Tiingo ToS §1.6(a) prohibits durable storage on Starter. Supersedes D17. | Accepted | Owner |
 | D21 | 2026-12-15 | Keep up to 10 listings per comparison. The API counts its own upstream Tiingo requests against configured hourly and daily budgets (default 50/hour and 1,000/day, less a reserve). Each response reports the remaining budget, the client shows it, and a comparison that would exceed it is refused with `429 provider_budget_exhausted` before any upstream request is made. | Owner choice. On Starter, a 10-listing comparison costs about 10 requests, so roughly five fit in an hour. Tiingo sent no rate-limit headers during verification, so the app cannot rely on the provider to report usage. Refusing up front avoids half-loaded comparisons. | Accepted | Owner |
 | D22 | 2026-12-15 | Dependabot patch, minor and digest-only (SHA) updates auto-merge after all required checks pass. Every semver-major update, for any npm package or GitHub Action, stays open for owner review. Unclassified updates to React, React Native or the Expo SDK also stay manual, and SDK majors are still not proposed (monthly upgrade-check issue). Schedule and cooldowns are unchanged. | Owner wants to review every major version. Supersedes D18. | Accepted | Owner |
+| D23 | 2026-12-15 | TypeScript 7.0.2 (native compiler) for type checking. Lint with Oxlint 1.97 and oxlint-tsgolint 7.0.2009 instead of ESLint and typescript-eslint, with `no-floating-promises` (`ignoreVoid: false`) and `no-misused-promises` as errors. Dependabot no longer holds back TypeScript. | Owner wants the latest stable TypeScript. typescript-eslint 8.76 supports only TypeScript below 6.1; tsgolint runs on TypeScript 7 and keeps the required promise rules. Supersedes D8 and drops the typescript-eslint release-age exemptions from D13. | Accepted | Owner |
 
 ## Open questions
 
