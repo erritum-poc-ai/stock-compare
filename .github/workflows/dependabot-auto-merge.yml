@@ -16,7 +16,7 @@ permissions: {}
 
 jobs:
   enable-auto-merge:
-    name: Enable auto-merge for patch and minor updates
+    name: Enable auto-merge for Dependabot updates
     if: >-
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.conclusion == 'success' &&
@@ -28,7 +28,7 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      - name: Queue squash merge for verified Dependabot patch or minor updates
+      - name: Queue squash merge for verified Dependabot updates
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
@@ -61,13 +61,31 @@ jobs:
             exit 0
           fi
 
+          # Every update auto-merges (patch, minor, major and digest-only bumps) except a major,
+          # or unclassified, update of React, React Native or the Expo SDK (decision D18).
           message=$(jq -r '.[0].commit.message' <<< "$commits")
-          dependencies=$(grep -cE '^- dependency-name: ' <<< "$message" || true)
-          safe_updates=$(grep -cE '^  update-type: version-update:semver-(patch|minor)$' <<< "$message" || true)
-          if [ "$dependencies" -eq 0 ] || [ "$dependencies" != "$safe_updates" ]; then
-            echo "PR #$number includes a major, digest-only, or unknown update; leaving it for manual review."
+          updates=$(awk '
+            /^- dependency-name: / { if (name != "") print name "\t" type; name = $3; type = "" }
+            /^  update-type: / { type = $2 }
+            END { if (name != "") print name "\t" type }
+          ' <<< "$message")
+          if [ -z "$updates" ]; then
+            echo "PR #$number has no Dependabot dependency metadata; leaving it for manual review."
             exit 0
           fi
+          while IFS=$'\t' read -r name type; do
+            case "$name" in
+              react | react-dom | react-native | react-native-web | @react-native/* | @types/react | expo | expo-* | @expo/*)
+                case "$type" in
+                  version-update:semver-patch | version-update:semver-minor) ;;
+                  *)
+                    echo "PR #$number updates $name (${type:-unknown update type}); React, React Native and Expo SDK majors need manual review."
+                    exit 0
+                    ;;
+                esac
+                ;;
+            esac
+          done <<< "$updates"
 
           gh pr merge --auto --squash "$number" --repo "$REPOSITORY"
           echo "Auto-merge queued for PR #$number."
