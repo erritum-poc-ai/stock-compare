@@ -26,20 +26,23 @@ jobs:
   changes:
     name: Classify changes
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       contents: read
     if: github.event_name == 'pull_request'
     outputs:
-      native: ${{ steps.classify.outputs.native }}
+      android: ${{ steps.fingerprint.outputs.android || steps.classify.outputs.native }}
+      ios: ${{ steps.fingerprint.outputs.ios || steps.classify.outputs.native }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
           persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
+          cache: pnpm
       - name: Decide whether native builds are needed
         id: classify
         env:
@@ -59,6 +62,33 @@ jobs:
           # Disabling rename detection includes both paths. NULs preserve filenames verbatim.
           git diff --name-only --no-renames -z "$BASE_SHA" HEAD -- > "$RUNNER_TEMP/changed-files.bin"
           node scripts/ci/native-build-scope.ts < "$RUNNER_TEMP/changed-files.bin" >> "$GITHUB_OUTPUT"
+      # D28: past the docs-only and tooling checks, a platform builds only when its Expo native
+      # fingerprint (native dependencies, app config, config plugins, autolinking) differs between
+      # the base and the head. JavaScript and TypeScript changes are covered by Verify and bundle.
+      - name: Compare Expo native fingerprints
+        id: fingerprint
+        if: steps.classify.outputs.native == 'true' && steps.classify.outputs.tooling == 'false'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          fingerprint() {
+            (cd "$1/apps/client" && pnpm exec fingerprint fingerprint:generate --platform "$2") |
+              node -e 'let s="";process.stdin.on("data",(d)=>(s+=d)).on("end",()=>{const h=JSON.parse(s).hash;if(!/^[0-9a-f]{40}$/.test(h))process.exit(1);console.log(h)})'
+          }
+          pnpm install --frozen-lockfile
+          git worktree add --detach "$RUNNER_TEMP/base" "$BASE_SHA"
+          (cd "$RUNNER_TEMP/base" && pnpm install --frozen-lockfile)
+          for platform in android ios; do
+            head_hash=$(fingerprint "$GITHUB_WORKSPACE" "$platform")
+            base_hash=$(fingerprint "$RUNNER_TEMP/base" "$platform")
+            echo "$platform: base $base_hash, head $head_hash"
+            if [ "$head_hash" = "$base_hash" ]; then
+              echo "$platform=false" >> "$GITHUB_OUTPUT"
+            else
+              echo "$platform=true" >> "$GITHUB_OUTPUT"
+            fi
+          done
 
   verify:
     name: Verify and bundle
@@ -111,15 +141,16 @@ jobs:
           retention-days: 14
 
   # Native jobs are skipped (reported as successful required checks) only when the changes job
-  # explicitly classifies a pull request as documentation-only. If classification fails or is
-  # missing, they build.
+  # explicitly reports that the platform's native build is unaffected: a documentation-only pull
+  # request, or an unchanged Expo native fingerprint (D28). If classification fails or is missing,
+  # they build. Pull requests build Android for arm64-v8a only; main builds all four ABIs.
   #
   # Caches hold compiler objects (ccache), Gradle dependencies and React Native prebuilt tarballs,
   # never build outputs. They are written only by main-branch pushes and are read-only elsewhere.
   android:
     name: Android APK
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.native != 'false') }}
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.android != 'false') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -175,7 +206,13 @@ jobs:
         working-directory: apps/client/android
         run: |
           ccache --zero-stats
-          bash ./gradlew --no-daemon :app:assembleRelease
+          # One ABI on pull requests keeps native compilation to a quarter (D28).
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            abi_flag=-PreactNativeArchitectures=arm64-v8a
+          else
+            abi_flag=
+          fi
+          bash ./gradlew --no-daemon :app:assembleRelease $abi_flag
           ccache --show-stats --verbose
       - name: Upload compiler cache log
         if: ${{ !cancelled() }}
@@ -203,7 +240,7 @@ jobs:
   ios:
     name: iOS simulator build
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.native != 'false') }}
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.ios != 'false') }}
     runs-on: macos-26
     timeout-minutes: 45
     env:

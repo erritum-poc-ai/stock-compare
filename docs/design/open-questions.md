@@ -5,7 +5,7 @@
 | Document | Decision log and open questions |
 | Parent | [Master design](./00-design-doc.md) |
 | Status | Draft for review |
-| Revision | 1.6 |
+| Revision | 1.7 |
 | Owner | Product owner (to confirm) |
 
 Never rewrite an accepted decision; add a new row that supersedes it.
@@ -41,6 +41,7 @@ Never rewrite an accepted decision; add a new row that supersedes it.
 | D25 | 2026-12-15 | A rules-based NYSE/Nasdaq session calendar from 2000: weekends, the exchange holiday rules, and the listed special closures. Earlier dates are labelled "calendar not verified" and no gaps are claimed there. A closure announced after the calendar version shows as a data gap. | Distinguishes closed days from missing sessions without a licensed calendar. It matched every one of 1,747 Tiingo sessions from 2020 to 2026 (zero gaps). Partly answers Q3; a licensed calendar can replace it later. | Proposed | Data |
 | D26 | 2026-12-15 | The request budget (D21) is counted in process over rolling one-hour and one-day windows, reserved before any upstream call, and defaults to 45/hour and 950/day. A restart forgets earlier requests; the reserve below the Starter quota absorbs that. | Keeps the budget simple, with no storage. | Proposed | Engineering |
 | D27 | 2026-12-15 | Android CI keeps `gradle/actions/setup-gradle` on `cache-provider: basic` (open source, MIT). Do not switch to the Enhanced Caching provider. | A side-by-side arm64 benchmark ([run 49511121958](https://github.com/erritum-poc-ai/stock-compare/actions/runs/49511121958)) found Enhanced restored the Gradle cache about 25–30 s faster but gave no meaningful job-time gain: warm rebuild ~9 min vs ~10 min, and ~9m20s for both after a Gradle file change. Build time is dominated by native C++ compilation, which neither provider caches. Enhanced is closed source under separate terms. One run only; revisit if Gradle dependency resolution becomes a bottleneck. | Accepted | Owner |
+| D28 | 2026-12-15 | Pull requests run a platform's native build only when its Expo native fingerprint (`@expo/fingerprint`, bundled with Expo) differs between the base and the head, or when the CI workflow, `scripts/ci/` or `.nvmrc` changed. Documentation-only pull requests still skip without a fingerprint. Pull request Android builds compile `arm64-v8a` only; `main`, scheduled and manual runs build all four ABIs. | Native compilation dominated CI time (Android 17–27 min, iOS 6–14 min) even for API- or TypeScript-only changes, which `Verify and bundle` already checks on every platform. The fingerprint covers native dependencies, app config, config plugins and autolinking; one ABI cuts pull request C++ work to about a quarter. Native regressions are still caught on any native change and on `main`. | Accepted | Owner |
 
 ## Open questions
 
