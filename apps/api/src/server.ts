@@ -1,20 +1,27 @@
 import { serve } from '@hono/node-server';
-import { z } from 'zod';
 import { createApp } from './app.ts';
+import { RequestBudget } from './budget.ts';
+import { loadConfig } from './config.ts';
+import { createEcbSource } from './ecb.ts';
+import { createTiingoSource } from './tiingo.ts';
 
-const portSchema = z
-  .string()
-  .regex(/^\d+$/)
-  .transform(Number)
-  .pipe(z.number().int().min(1).max(65535));
-const port = portSchema.safeParse(process.env.PORT ?? '3000');
-if (!port.success) {
-  throw new Error('Set PORT to an integer between 1 and 65535.');
-}
+const config = loadConfig(process.env);
 
-const app = createApp((entry) => console.info(JSON.stringify(entry)));
-serve({ fetch: app.fetch, hostname: '127.0.0.1', port: port.data }, (address) => {
+const app = createApp({
+  logRequest: (entry) => console.info(JSON.stringify(entry)),
+  prices: config.tiingoToken ? createTiingoSource(config.tiingoToken) : undefined,
+  fx: createEcbSource(),
+  budget: new RequestBudget(config.budget),
+  corsOrigins: config.corsOrigins,
+});
+
+serve({ fetch: app.fetch, hostname: config.host, port: config.port }, (address) => {
   console.info(
-    JSON.stringify({ event: 'listening', address: address.address, port: address.port }),
+    JSON.stringify({
+      event: 'listening',
+      address: address.address,
+      port: address.port,
+      priceProvider: config.tiingoToken ? 'tiingo' : 'not_configured',
+    }),
   );
 });

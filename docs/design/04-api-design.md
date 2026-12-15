@@ -1,6 +1,6 @@
 # Stock Compare: HTTP API design
 
-**Status:** Draft for review. Only `GET /healthz` exists in the scaffold. **Owner:** Engineering. **Reviewers:** Data, security, client. **Audience:** API and client implementers.
+**Status:** Draft for review. Implemented: `GET /healthz`, `GET /v1/status`, `GET /v1/listings`, `GET /v1/listings/{listingId}` and `POST /v1/comparisons` (issue #16). Not yet: observations, export and `/readyz`. **Owner:** Engineering. **Reviewers:** Data, security, client. **Audience:** API and client implementers.
 
 ## Problem, goals, and non-goals
 

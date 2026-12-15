@@ -14,11 +14,23 @@ Requirements: Node 26.14 (see `.nvmrc`) and pnpm 12.28 (`packageManager` in `pac
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm dev:api        # API on http://127.0.0.1:3000 (GET /healthz)
+pnpm dev:api        # API on http://127.0.0.1:3000
 pnpm web            # Expo web
 pnpm android        # Requires Android SDK and JDK 17+
 pnpm ios            # Requires macOS and Xcode
 ```
+
+### API environment
+
+The API reads its configuration from environment variables at startup and refuses to start if any is invalid. Without a Tiingo token, search works and comparisons return `503 provider_not_configured`.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `TIINGO_API_TOKEN_FILE` | unset | Path to a file holding the Tiingo token. Preferred over `TIINGO_API_TOKEN` because it keeps the token out of shell history. |
+| `TIINGO_API_TOKEN` | unset | The Tiingo token itself. Set only one of the two. |
+| `TIINGO_HOURLY_BUDGET` / `TIINGO_DAILY_BUDGET` | `45` / `950` | Upstream request budget (D21, D26). Capped at the Starter quota of 50 and 1,000. |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:8081` | Comma-separated origins allowed to call the API from a browser (the Expo web dev server by default). |
+| `HOST` / `PORT` | `127.0.0.1` / `3000` | Listen address. Binding to anything but loopback is a deliberate opt-in. |
 
 ## Checks
 
