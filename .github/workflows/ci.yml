@@ -124,6 +124,9 @@ jobs:
     timeout-minutes: 45
     env:
       CCACHE_MAXSIZE: 2G
+      # react-native-worklets builds with precompiled headers; without this sloppiness ccache
+      # refuses those calls ("could not use precompiled header", 740 of 1,328 calls in CI).
+      CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
       CMAKE_C_COMPILER_LAUNCHER: ccache
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
     steps:
