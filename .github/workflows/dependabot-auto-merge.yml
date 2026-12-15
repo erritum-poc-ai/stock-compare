@@ -11,6 +11,10 @@ on:
   workflow_run:
     workflows: [CI]
     types: [completed]
+    # Only Dependabot branches start a run, so other CI runs don't leave skipped runs behind.
+    # This is noise reduction, not a security check: the job still verifies the author, the
+    # single verified commit and the update metadata.
+    branches: ['dependabot/**']
 
 permissions: {}
 
