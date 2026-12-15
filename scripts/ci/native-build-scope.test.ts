@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
-import { MAX_LISTED_FILES, needsNativeBuild } from './native-build-scope.ts';
+import { needsNativeBuild } from './native-build-scope.ts';
+
+function diff(...paths: string[]): string {
+  return `${paths.join('\0')}\0`;
+}
 
 describe('needsNativeBuild', () => {
-  it('skips native builds for documentation-only changes', () => {
+  it('skips native builds for root and docs Markdown plus the root licence', () => {
     expect(
-      needsNativeBuild([
-        'docs/design/05-testing-ops.md',
-        'README.md',
-        'LICENSE',
-        'apps/client/README.md',
-      ]),
+      needsNativeBuild(
+        diff('docs/design/05-testing-ops.md', 'docs/quick start.md', 'README.md', 'LICENSE'),
+      ),
     ).toBe(false);
   });
 
@@ -26,22 +27,26 @@ describe('needsNativeBuild', () => {
     'scripts/ci/native-build-scope.ts',
     '.nvmrc',
     'docs.ts',
-    'apps/client/src/notes.md.ts',
+    'docs/example.ts',
+    'apps/client/src/notes.md',
     'LICENSE.txt',
+    'LICENSE ',
   ])('runs native builds when %s changes', (file) => {
-    expect(needsNativeBuild(['README.md', file])).toBe(true);
+    expect(needsNativeBuild(diff('README.md', file))).toBe(true);
   });
 
-  it('runs native builds when the file list is empty or unknown', () => {
-    expect(needsNativeBuild([])).toBe(true);
-    expect(needsNativeBuild(['', '  '])).toBe(true);
+  it('runs native builds when a source file is renamed to a docs path', () => {
+    expect(needsNativeBuild(diff('apps/client/src/app/index.tsx', 'docs/index.md'))).toBe(true);
   });
 
-  it('runs native builds when the file list may be truncated', () => {
-    const files = Array.from(
-      { length: MAX_LISTED_FILES },
-      (_, index) => `docs/page-${String(index)}.md`,
-    );
-    expect(needsNativeBuild(files)).toBe(true);
+  it('does not split filenames at newlines', () => {
+    expect(needsNativeBuild(diff('docs/before.md\nREADME.md'))).toBe(true);
   });
+
+  it.each(['', '\0', 'README.md\0LICENSE', 'README.md\0\0'])(
+    'rejects an empty or incomplete diff (%j)',
+    (input) => {
+      expect(needsNativeBuild(input)).toBe(true);
+    },
+  );
 });
