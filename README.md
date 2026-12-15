@@ -1,16 +1,18 @@
 # Stock Compare
 
-Compare historical performance, total return and risk for U.S. exchange-listed common stocks and American Depositary Receipts (ADRs) on iOS, Android and web. The planned MVP shows USD returns by default and supports conversion to a selected base currency.
+Compare historical performance, total return and risk for U.S. exchange-listed common stocks and American Depositary Receipts (ADRs) on iOS, Android and web. Comparisons use USD by default and can be converted to a selected base currency.
 
-**Status:** scaffold for design review. There is no market-data feature yet. This app is for analysis only. It gives no investment advice and does not trade.
+**Status:** personal-use MVP. Search works without a market-data token; live comparisons need a configured Tiingo account. This app is for analysis only. It gives no investment advice and does not trade.
+
+**User guide:** [Read the Markdown guide](./docs/user-guide.md) or [download the PDF](./docs/user-guide.pdf).
 
 ## Layout
 
 | Path | Contents |
 |---|---|
 | `apps/client` | Expo SDK 58 + Expo Router app (iOS, Android, web) |
-| `apps/api` | Node 26 + Hono HTTP API (`GET /healthz` only) |
-| `packages/core` | Shared Zod contracts and, later, pure financial logic |
+| `apps/api` | Node 26 + Hono API for status, listing search, and comparisons |
+| `packages/core` | Shared Zod contracts and financial calculations |
 | `docs/design` | Design docs and the decision log |
 | `docs/adr` | Architecture decision records |
 
@@ -18,11 +20,11 @@ Compare historical performance, total return and risk for U.S. exchange-listed c
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm dev:api
-pnpm web
+pnpm dev:api  # keep running in the first terminal
+pnpm web      # run in a second terminal
 ```
 
-See [CONTRIBUTING.md](./CONTRIBUTING.md) for checks and native builds, and [the master design](./docs/design/00-design-doc.md) for scope.
+See the [user guide](./docs/user-guide.md) for Tiingo setup, mobile testing, and troubleshooting. See [CONTRIBUTING.md](./CONTRIBUTING.md) for checks and native builds, and [the master design](./docs/design/00-design-doc.md) for scope.
 
 ## Licence
 
