@@ -1,12 +1,16 @@
 /** Raised for any upstream failure. Its message never reaches clients or logs. */
 export class UpstreamError extends Error {
-  constructor(
-    readonly source: 'tiingo' | 'ecb',
-    readonly reason: 'status' | 'network' | 'timeout' | 'too_large' | 'invalid',
-    readonly status?: number,
-  ) {
+  // Plain fields, not parameter properties: `node src/server.ts` only strips types (D32).
+  readonly source: 'tiingo' | 'ecb';
+  readonly reason: 'status' | 'network' | 'timeout' | 'too_large' | 'invalid';
+  readonly status: number | undefined;
+
+  constructor(source: UpstreamError['source'], reason: UpstreamError['reason'], status?: number) {
     super(`${source} upstream ${reason}${status === undefined ? '' : ` ${status}`}`);
     this.name = 'UpstreamError';
+    this.source = source;
+    this.reason = reason;
+    this.status = status;
   }
 }
 

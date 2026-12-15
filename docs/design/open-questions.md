@@ -5,7 +5,7 @@
 | Document | Decision log and open questions |
 | Parent | [Master design](./00-design-doc.md) |
 | Status | Draft for review |
-| Revision | 1.10 |
+| Revision | 1.11 |
 | Owner | Product owner (to confirm) |
 
 Never rewrite an accepted decision; add a new row that supersedes it.
@@ -45,6 +45,7 @@ Never rewrite an accepted decision; add a new row that supersedes it.
 | D29 | 2026-12-15 | Remove `css-select` (and with it `css-what`) from `react-native-svg` with the pnpm override `'react-native-svg>css-select': '-'`. The app imports only `react-native-svg`'s main entry point (SVG primitives); `css-select` is used only by the separate `react-native-svg/css` entry point (`SvgCss`, `SvgCssUri`, `LocalSvg`). Before importing `react-native-svg/css`, remove the override and resolve any open advisories. | Clears three medium `css-what` advisories that Dependabot could not fix (`react-native-svg` 15.16.x requires `css-select` 5, which allows only `css-what` 6; the fix is 8.1.0). Removing unused code beats dismissing the alerts or forcing an untested major version. Lint, typecheck, tests, `expo install --check`, the audit and the web, Android and iOS bundle exports pass without it. | Accepted | Owner |
 | D30 | 2026-12-15 | Upgrade to each new Expo SDK as soon as it is stable, meaning it is published under npm's `latest` tag (previews under `next` or `canary` are not used). The Expo upgrade check runs daily instead of monthly and opens a tracking issue; a scheduled agent task starts the upgrade PR (`expo install --fix`, matching React, React Native and Gradle versions, full native builds). SDK upgrade PRs are majors and stay for owner review (D22). | Owner request to stay on the latest stable SDK. Gradle, React Native and React versions move with the SDK, so this is also how they stay current. | Accepted | Owner |
 | D31 | 2026-12-15 | Accept D2 and [ADR 0001](../adr/0001-framework.md): Expo + Expo Router + React Native (react-native-web for web) with a Node/Hono API and shared TypeScript in `packages/core`. Flutter, Kotlin Multiplatform and Capacitor/Ionic are added to the ADR's alternatives. | Owner review. One TypeScript codebase shares validated domain and financial logic between API and client on all three platforms; none of the added alternatives keeps that without a rewrite or a WebView-based mobile UI. | Accepted | Owner |
+| D32 | 2026-12-15 | Write only erasable TypeScript: no enums, namespaces, parameter properties or other syntax that needs code generation. `erasableSyntaxOnly` in the root `tsconfig.json` enforces it for the API, core and scripts, and CI starts the API from source (`node src/server.ts`) and checks `/v1/status`. | `pnpm dev:api` runs TypeScript with Node's type stripping, which rejects such syntax at startup. `UpstreamError` used parameter properties, so the dev server crashed while typecheck and the esbuild bundle passed. | Accepted | Engineering |
 
 ## Open questions
 
