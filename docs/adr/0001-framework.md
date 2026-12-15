@@ -1,6 +1,6 @@
 # ADR 0001: Client framework and application architecture
 
-**Status:** Proposed (2026-12-15)
+**Status:** Accepted by the owner (2026-12-15, [D31](../design/open-questions.md)). The SDK version follows [D30](../design/open-questions.md): each new stable Expo SDK is adopted as soon as it ships.
 
 ## Context
 
@@ -24,3 +24,6 @@ Use Expo SDK 58 with Expo Router and React Native (react-native-web for web) in 
 | Tauri 2 + React | Small desktop binaries, strong web tooling | No iOS/Android parity for this use |
 | Next.js web + Expo native | Best SEO and web UX | Two UIs; sanctioned fallback only if SEO becomes required |
 | Native Swift/Kotlin | Best platform fidelity | Three codebases |
+| Flutter (Dart) | One UI for iOS, Android and web; fast, consistent rendering | The shared TypeScript domain logic and Zod schemas in `packages/core` would need a Dart rewrite or duplicate, risking drift in financial calculations between API and client. Web output is canvas-based, with weaker text selection, accessibility and browser behaviour for a data-heavy app. |
+| Kotlin Multiplatform (Compose Multiplatform) | Shared Kotlin logic; native Android UI and good iOS interop | Web UI support (Wasm) is less mature. Logic would be Kotlin while the API is TypeScript, so domain code would be duplicated or the API rewritten. |
+| Capacitor / Ionic | Reuses a plain web app; easy web parity | Mobile apps run in a WebView, so scrolling, gestures and charts feel less native. Native features rely on plugins. Expo already covers web through react-native-web. |
