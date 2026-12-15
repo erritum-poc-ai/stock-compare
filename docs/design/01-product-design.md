@@ -11,7 +11,7 @@ A person comparing stocks wants to know what grew more, how much the path varied
 | ID | User experience |
 |---|---|
 | F1 | Search U.S. exchange-listed common stocks and ADRs by ticker or issuer, filter by exchange, and distinguish similarly named listings. Label each instrument as common stock or ADR. Show MIC/exchange name, quote currency, active/delisted status when verified, market calendar, and date coverage. |
-| F2 | Add up to ten distinct listings, remove by name, choose an inclusive date range, and optionally select **Common overlap only**. Show requested and applied dates and per-listing coverage. |
+| F2 | Add up to ten distinct listings, remove by name, choose an inclusive date range, and optionally select **Common overlap only**. Show requested and applied dates and per-listing coverage. Show the remaining hourly data-request budget; if a comparison would exceed it, say how many requests it needs and when the budget resets instead of loading a partial result (D21). |
 | F3–F4 | Label basis **USD (as traded)** or **Converted to [currency]**, index base and actual dates. Explain missing/incompatible units and why metrics are unavailable. Do not offer dual axes. |
 | F5–F6 | Offer an equivalent table, source-labelled CSV, and share link. Show the selected basis, calendar notes, and FX reference dates in details. |
 | F7 | Distinguish no results, not catalogued, unavailable, stale, and empty overlap; provide retry or actionable next choices. |
