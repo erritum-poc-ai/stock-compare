@@ -1,0 +1,63 @@
+version: 2
+
+updates:
+  - package-ecosystem: npm # Dependabot handles pnpm workspaces through the npm ecosystem.
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '05:00'
+      timezone: Etc/UTC
+    # Let new releases settle before proposing them (supply-chain hygiene).
+    cooldown:
+      default-days: 3
+      semver-major-days: 14
+    open-pull-requests-limit: 5
+    labels: [dependencies]
+    commit-message:
+      prefix: deps
+    groups:
+      # Expo SDK modules move together; CI runs `expo install --check` to keep them aligned.
+      expo:
+        patterns: ['expo', 'expo-*', '@expo/*', 'react-native-*']
+        update-types: [minor, patch]
+      tooling:
+        dependency-type: development
+        update-types: [minor, patch]
+      runtime:
+        dependency-type: production
+        update-types: [minor, patch]
+    ignore:
+      # The Expo SDK fixes these versions. Upgrade them with the SDK (see expo-upgrade-check.yml).
+      - dependency-name: react
+      - dependency-name: react-dom
+      - dependency-name: react-native
+      - dependency-name: react-native-web
+      - dependency-name: '@react-native/*'
+      - dependency-name: '@types/react'
+      - dependency-name: expo
+        update-types: [version-update:semver-major]
+      - dependency-name: 'expo-*'
+        update-types: [version-update:semver-major]
+      - dependency-name: '@expo/*'
+        update-types: [version-update:semver-major]
+      # typescript-eslint 8.76 supports TypeScript below 6.1 (decision D8).
+      - dependency-name: typescript
+        versions: ['>=6.1.0']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '05:00'
+      timezone: Etc/UTC
+    cooldown:
+      default-days: 3
+    labels: [dependencies]
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: ['*']
+        update-types: [minor, patch]

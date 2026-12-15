@@ -2,6 +2,7 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
   merge_group:
     types: [checks_requested]
@@ -44,6 +45,9 @@ jobs:
       - name: Tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm test
+      - name: Expo SDK compatibility
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm --filter @stock-compare/client exec expo install --check
       - name: Secret scan
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm security:secrets

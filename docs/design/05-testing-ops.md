@@ -24,7 +24,11 @@ Prove correctness with offline, repeatable tests and report platform coverage ho
 2. **Android APK:** `expo prebuild` and Gradle `assembleRelease` on Ubuntu. Signed with the generated development keystore, so it is a test artifact, not a store build.
 3. **iOS simulator build:** `expo prebuild`, CocoaPods and `xcodebuild` on a macOS runner with code signing disabled. It proves the iOS project compiles; it is not a device or App Store build.
 
-`codeql.yml` runs JavaScript/TypeScript and Actions analysis. On a private repository it only runs if the repository variable `ENABLE_CODEQL` is `true`, because code scanning on private repositories requires GitHub Code Security.
+The verify job also runs `expo install --check` so dependency updates cannot drift from the Expo SDK.
+
+`codeql.yml` runs JavaScript/TypeScript and Actions analysis. (It would be skipped on a private fork unless the repository variable `ENABLE_CODEQL` is `true`.)
+
+**Automatic patching:** Dependabot (`.github/dependabot.yml`) opens grouped weekly updates for pnpm packages and Actions after a 3-day cooldown. `dependabot-auto-merge.yml` queues patch and minor updates for squash merge. The `main` ruleset holds the merge until CI and CodeQL pass. Major updates wait for review. React, React Native and Expo SDK majors are excluded; `expo-upgrade-check.yml` opens a monthly checklist issue when a new SDK ships.
 
 **Delivery (the CD part):** pushes to the default branch publish the web/API bundles, the development APK, and the simulator app as workflow artifacts kept for 14 days. There is no automatic deployment to a public host. Deployment is blocked on Q1 (data rights) and Q4 (hosting) in [open questions](./open-questions.md); add a deploy job with a protected environment and approval once both are resolved.
 

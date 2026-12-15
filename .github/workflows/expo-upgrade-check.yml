@@ -1,0 +1,45 @@
+name: Expo SDK upgrade check
+
+# Dependabot skips Expo SDK majors because they need `expo install --fix` and native review.
+# This job opens one tracking issue when a newer SDK is published.
+on:
+  schedule:
+    - cron: '17 6 1 * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    name: Compare installed and latest Expo SDK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Open an upgrade issue if a newer SDK exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          installed=$(node -p "require('./apps/client/package.json').dependencies.expo.replace(/^[~^]/, '').split('.')[0]")
+          latest=$(npm view expo version | cut -d. -f1)
+          echo "Installed SDK ${installed}, latest SDK ${latest}"
+          if [ "${latest}" -le "${installed}" ]; then
+            exit 0
+          fi
+          title="Upgrade Expo SDK ${installed} to ${latest}"
+          if [ -n "$(gh issue list --state open --search "in:title \"${title}\"" --json number --jq '.[].number')" ]; then
+            echo "Issue already open"
+            exit 0
+          fi
+          gh issue create --title "${title}" --label dependencies --body "Expo SDK ${latest} is available; the client uses SDK ${installed}.
+
+          - [ ] Read the SDK ${latest} release notes and upgrade guide
+          - [ ] \`pnpm --filter @stock-compare/client exec expo install expo@^${latest}.0.0 --fix\`
+          - [ ] Check Node, TypeScript and typescript-eslint compatibility
+          - [ ] Update ADR 0001 / decision log if versions or policy change
+          - [ ] CI green, including the Android and iOS native builds"

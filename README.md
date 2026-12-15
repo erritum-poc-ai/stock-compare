@@ -24,6 +24,10 @@ pnpm web
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md) for checks and native builds, and [the master design](./docs/design/00-design-doc.md) for scope.
 
+## Licence
+
+Code: [MIT](./LICENSE). Market data is not covered by this licence and is never committed.
+
 ## Data licensing
 
 Public use is blocked until written data rights are in place. See open question Q1 in [docs/design/open-questions.md](./docs/design/open-questions.md).

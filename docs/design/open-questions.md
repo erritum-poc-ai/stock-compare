@@ -24,9 +24,11 @@ Never rewrite an accepted decision; add a new row that supersedes it.
 | D8 | 2026-12-15 | TypeScript 6.0.3, not 7.0. | typescript-eslint 8.76 supports TypeScript below 6.1, and type-aware `no-floating-promises` is required. | Accepted for scaffold | Engineering |
 | D9 | 2026-12-15 | pnpm 12.28.0, Node 26.14. | Versions installed and verified on the development machine. | Accepted for scaffold | Engineering |
 | D10 | 2026-12-15 | Scoped override `@expo/fingerprint@0.22.0>minimatch` → 11.0.12. | Fixes two moderate advisories in a build-time dependency; remove when Expo ships a fix. | Accepted for scaffold | Engineering |
-| D11 | 2026-12-15 | GitHub private repository; Actions for verification and artifact delivery only; no public deployment. | Requested CI/CD; licence (Q1) and hosting (Q4) block public deployment. | Accepted | Owner |
+| D11 | 2026-12-15 | GitHub private repository; Actions for verification and artifact delivery only; no public deployment. | Requested CI/CD; licence (Q1) and hosting (Q4) block public deployment. | Superseded by D14 | Owner |
 | D12 | 2026-12-15 | Default branch `main`. | Matches sibling project and CI conventions. | Accepted | Engineering |
 | D13 | 2026-12-15 | Keep pnpm's auto-added `minimumReleaseAgeExclude` entries for 14 recently released pinned packages (Hono, typescript-eslint, `@types/react`). | Required for the chosen versions; the exemption is listed explicitly rather than disabling the policy. Remove entries once the versions age past the threshold. | Accepted for scaffold; revisit | Engineering |
+| D14 | 2026-12-15 | Public repository `erritum-poc-ai/stock-compare` under the MIT licence (resolves Q7, Q8). Actions still verify and deliver artifacts only; no public deployment of the app. `main` is protected by a ruleset requiring CI and CodeQL checks; admins may bypass. | Owner request. The repo contains no data, keys or account details, and public repos get CodeQL, secret scanning and macOS runners at no cost. A public repo is not a public app release, so Q1 and Q4 still block deployment. | Accepted | Owner |
+| D15 | 2026-12-15 | Dependabot weekly updates for npm/pnpm and GitHub Actions, with a 3-day release cooldown. Patch and minor updates auto-merge after all required checks pass; majors need review. React/React Native and Expo SDK majors are excluded and tracked by a monthly upgrade-check issue. | Owner request for automatic patching. CI's `expo install --check` blocks updates that break Expo SDK alignment. | Accepted | Owner |
 
 ## Open questions
 
@@ -38,5 +40,5 @@ Never rewrite an accepted decision; add a new row that supersedes it.
 | Q4 | Hosting, budget, alert channel and on-call? | Deployment, monitoring and CD. | Private use first; choose a host before any shared beta. | Owner | Yes, before deployment |
 | Q5 | Chart renderer and image export? | Accessibility, performance and export reliability on all platforms. | Prototype `react-native-svg` in slice 3; image export only if reliable. | Engineering | No |
 | Q6 | Is SEO a hard requirement? | Would justify a Next.js web client. | No for MVP. | Product | No |
-| Q7 | Code licence for the repository? | Required before making the repository public. | Keep private; choose a licence before any public release. | Owner | No while private |
-| Q8 | Is GitHub Code Security available for private CodeQL? | CodeQL on private repos needs it. | Set `ENABLE_CODEQL=true` if available; otherwise rely on lint and audit. | Owner | No |
+| Q7 | Code licence for the repository? | Required before making the repository public. | Resolved by D14: MIT. | Owner | Resolved |
+| Q8 | Is GitHub Code Security available for private CodeQL? | CodeQL on private repos needs it. | Resolved by D14: the public repo runs CodeQL at no cost. | Owner | Resolved |
