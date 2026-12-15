@@ -49,6 +49,7 @@ Run all of these before pushing. CI runs the same commands.
 ## Rules
 
 - Strict TypeScript. Validate every external boundary (config, HTTP, provider data, URL state, storage) with Zod.
+- Erasable TypeScript only (D32): no enums, namespaces or constructor parameter properties. Node runs the API's `.ts` files by stripping types, and `erasableSyntaxOnly` makes typecheck reject anything else.
 - Financial calculations live in `packages/core`, are pure, and are tested against hand-computed values.
 - Adapter tests use recorded or hand-written fixtures only. Never call a live provider in tests or CI.
 - Secrets live in server environment variables only. Never use `EXPO_PUBLIC_` for credentials and never commit `.env` files or market data.

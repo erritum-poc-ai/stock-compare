@@ -118,6 +118,30 @@ jobs:
       - name: Tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm test
+      # `pnpm dev:api` runs TypeScript directly with Node's type stripping, which the esbuild
+      # bundle below doesn't exercise (D32). Start it from source and check it answers.
+      - name: API starts from source
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        working-directory: apps/api
+        env:
+          PORT: '3917'
+        run: |
+          set -euo pipefail
+          node src/server.ts > "$RUNNER_TEMP/api-smoke.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2> /dev/null || true' EXIT
+          for _ in $(seq 1 40); do
+            if curl --silent --fail --output /dev/null http://127.0.0.1:3917/v1/status; then
+              echo "API answered /v1/status"
+              exit 0
+            fi
+            if ! kill -0 "$pid" 2> /dev/null; then
+              break
+            fi
+            sleep 0.5
+          done
+          cat "$RUNNER_TEMP/api-smoke.log"
+          exit 1
       - name: Expo SDK compatibility
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm --filter @stock-compare/client exec expo install --check
