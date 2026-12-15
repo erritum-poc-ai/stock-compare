@@ -1,10 +1,11 @@
 name: Expo SDK upgrade check
 
 # Dependabot skips Expo SDK majors because they need `expo install --fix` and native review.
-# This job opens one tracking issue when a newer SDK is published.
+# This job opens one tracking issue when a newer stable SDK (npm `latest` tag) is published. It
+# runs daily so the upgrade can start as soon as a release is stable (D30).
 on:
   schedule:
-    - cron: '17 6 1 * *'
+    - cron: '17 6 * * *'
   workflow_dispatch:
 
 permissions: {}
