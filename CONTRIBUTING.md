@@ -10,7 +10,7 @@ This project follows Google-inspired engineering practices: design docs before f
 
 ## Setup
 
-Requirements: Node 26.14 (see `.nvmrc`) and pnpm 12.28 (`packageManager` in `package.json`).
+Requirements: Node 26.14 (see `.nvmrc`) and pnpm 12.29 (`packageManager` in `package.json`).
 
 ```sh
 pnpm install --frozen-lockfile
