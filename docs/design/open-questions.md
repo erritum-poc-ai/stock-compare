@@ -5,7 +5,7 @@
 | Document | Decision log and open questions |
 | Parent | [Master design](./00-design-doc.md) |
 | Status | Draft for review |
-| Revision | 1.5 |
+| Revision | 1.6 |
 | Owner | Product owner (to confirm) |
 
 Never rewrite an accepted decision; add a new row that supersedes it.
@@ -40,6 +40,7 @@ Never rewrite an accepted decision; add a new row that supersedes it.
 | D24 | 2026-12-15 | Owner go-ahead to build MVP slices 1–4 ([issue #16](https://github.com/erritum-poc-ai/stock-compare/issues/16)). The first catalogue has 28 listings: 16 common stocks and 12 ADRs. Instrument type, class and venue come from the issuer's latest SEC EDGAR annual report cover (10-K or 20-F Section 12(b) table), or the 8-A12B registration for ANT. The Tiingo identity comes from Tiingo's documented supported-tickers dataset (same ticker and exchange, USD, one active row). AZN is excluded because it now lists ordinary shares rather than ADSs, and TTE because Tiingo has two rows for its ticker. | SEC filings are the official source D19 and Q9 require for ADR status. The supported-tickers file is a documented Tiingo dataset that costs no API requests. | Accepted | Owner |
 | D25 | 2026-12-15 | A rules-based NYSE/Nasdaq session calendar from 2000: weekends, the exchange holiday rules, and the listed special closures. Earlier dates are labelled "calendar not verified" and no gaps are claimed there. A closure announced after the calendar version shows as a data gap. | Distinguishes closed days from missing sessions without a licensed calendar. It matched every one of 1,747 Tiingo sessions from 2020 to 2026 (zero gaps). Partly answers Q3; a licensed calendar can replace it later. | Proposed | Data |
 | D26 | 2026-12-15 | The request budget (D21) is counted in process over rolling one-hour and one-day windows, reserved before any upstream call, and defaults to 45/hour and 950/day. A restart forgets earlier requests; the reserve below the Starter quota absorbs that. | Keeps the budget simple, with no storage. | Proposed | Engineering |
+| D27 | 2026-12-15 | Android CI keeps `gradle/actions/setup-gradle` on `cache-provider: basic` (open source, MIT). Do not switch to the Enhanced Caching provider. | A side-by-side arm64 benchmark ([run 49511121958](https://github.com/erritum-poc-ai/stock-compare/actions/runs/49511121958)) found Enhanced restored the Gradle cache about 25–30 s faster but gave no meaningful job-time gain: warm rebuild ~9 min vs ~10 min, and ~9m20s for both after a Gradle file change. Build time is dominated by native C++ compilation, which neither provider caches. Enhanced is closed source under separate terms. One run only; revisit if Gradle dependency resolution becomes a bottleneck. | Accepted | Owner |
 
 ## Open questions
 
