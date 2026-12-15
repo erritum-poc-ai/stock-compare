@@ -1,29 +1,73 @@
 name: Dependabot auto-merge
 
-# pull_request_target gives a write token for enabling auto-merge. This workflow never checks
-# out or runs code from the pull request; the merge still waits for every required CI check.
-on: pull_request_target
+# GitHub blocks pull_request_target in public repositories by default (enforced 2026-12-02), and
+# Dependabot-triggered pull_request runs only get a read-only token. This workflow therefore runs
+# from the default branch after CI completes, never checks out or executes pull-request code, and
+# only queues auto-merge; the merge itself still waits for every required status check.
+#
+# dependabot/fetch-metadata requires a pull_request payload, so the same checks it performs (author,
+# verified commit signature, update-type from the commit trailer) are done here with the GitHub CLI.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
 
 permissions: {}
 
 jobs:
   enable-auto-merge:
     name: Enable auto-merge for patch and minor updates
-    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.repository == 'erritum-poc-ai/stock-compare'
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.actor.login == 'dependabot[bot]' &&
+      github.repository == 'erritum-poc-ai/stock-compare'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: write
       pull-requests: write
     steps:
-      - name: Read Dependabot metadata
-        id: metadata
-        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
-      - name: Queue squash merge after required checks pass
-        if: >-
-          steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
-          steps.metadata.outputs.update-type == 'version-update:semver-minor'
-        run: gh pr merge --auto --squash "$PR_URL"
+      - name: Queue squash merge for verified Dependabot patch or minor updates
         env:
-          PR_URL: ${{ github.event.pull_request.html_url }}
           GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          set -euo pipefail
+
+          pr=$(gh pr list --repo "$REPOSITORY" --state open --base main --head "$HEAD_BRANCH" \
+            --json number,author,isDraft,headRefOid,isCrossRepository --jq '.[0] // empty')
+          if [ -z "$pr" ]; then
+            echo "No open pull request for $HEAD_BRANCH; nothing to do."
+            exit 0
+          fi
+
+          number=$(jq -r '.number' <<< "$pr")
+          if [ "$(jq -r '.author.login' <<< "$pr")" != "app/dependabot" ] ||
+             [ "$(jq -r '.isDraft' <<< "$pr")" != "false" ] ||
+             [ "$(jq -r '.isCrossRepository' <<< "$pr")" != "false" ] ||
+             [ "$(jq -r '.headRefOid' <<< "$pr")" != "$HEAD_SHA" ]; then
+            echo "PR #$number is not an up-to-date, non-draft Dependabot PR for $HEAD_SHA; skipping."
+            exit 0
+          fi
+
+          commits=$(gh api "repos/$REPOSITORY/pulls/$number/commits")
+          if [ "$(jq 'length' <<< "$commits")" != "1" ] ||
+             [ "$(jq -r '.[0].author.login' <<< "$commits")" != "dependabot[bot]" ] ||
+             [ "$(jq -r '.[0].commit.verification.verified' <<< "$commits")" != "true" ]; then
+            echo "PR #$number does not contain exactly one verified Dependabot commit; skipping."
+            exit 0
+          fi
+
+          message=$(jq -r '.[0].commit.message' <<< "$commits")
+          dependencies=$(grep -cE '^- dependency-name: ' <<< "$message" || true)
+          safe_updates=$(grep -cE '^  update-type: version-update:semver-(patch|minor)$' <<< "$message" || true)
+          if [ "$dependencies" -eq 0 ] || [ "$dependencies" != "$safe_updates" ]; then
+            echo "PR #$number includes a major, digest-only, or unknown update; leaving it for manual review."
+            exit 0
+          fi
+
+          gh pr merge --auto --squash "$number" --repo "$REPOSITORY"
+          echo "Auto-merge queued for PR #$number."
