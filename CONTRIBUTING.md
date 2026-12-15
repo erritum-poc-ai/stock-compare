@@ -27,7 +27,7 @@ Run all of these before pushing. CI runs the same commands.
 | Command | Purpose |
 |---|---|
 | `pnpm format:check` | Prettier (Markdown is excluded; review prose by hand) |
-| `pnpm lint` | ESLint with type-aware rules, including `no-floating-promises` and `no-misused-promises` |
+| `pnpm lint` | Oxlint with type-aware rules (oxlint-tsgolint), including `no-floating-promises` and `no-misused-promises` |
 | `pnpm typecheck` | `tsc --noEmit` for the API, core and client |
 | `pnpm test` | Vitest |
 | `pnpm security:secrets` | Secretlint |
