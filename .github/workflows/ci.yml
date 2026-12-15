@@ -136,11 +136,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-        with:
-          cache-provider: basic
-          cache-read-only: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main') }}
-          add-job-summary: on-failure
       - name: Install ccache
         run: |
           if ! command -v ccache > /dev/null; then
@@ -157,6 +152,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Generate Android project
         run: pnpm --filter @stock-compare/client exec expo prebuild --platform android --no-install
+      # After prebuild: the basic cache provider keys on the generated Gradle files.
+      - name: Set up Gradle dependency cache
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-provider: basic
+          cache-read-only: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main') }}
+          add-job-summary: on-failure
       - name: Compile Android release variant with development signing
         working-directory: apps/client/android
         run: |
