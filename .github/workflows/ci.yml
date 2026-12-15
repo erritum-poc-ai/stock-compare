@@ -127,6 +127,10 @@ jobs:
       # react-native-worklets builds with precompiled headers; without this sloppiness ccache
       # refuses those calls ("could not use precompiled header", 740 of 1,328 calls in CI).
       CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
+      # Gradle downloads the NDK on every run, so its compiler's mtime (ccache's default check)
+      # is new each time and no entry ever matched (0 of 1,312 hits). Its version output, which
+      # includes the NDK build number, is stable.
+      CCACHE_COMPILERCHECK: '%compiler% --version'
       CMAKE_C_COMPILER_LAUNCHER: ccache
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
     steps:
