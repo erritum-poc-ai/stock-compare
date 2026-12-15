@@ -4,7 +4,15 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./calendar": "./src/calendar.ts",
+    "./comparison": "./src/comparison.ts",
+    "./comparison-api": "./src/comparison-api.ts",
+    "./dates": "./src/dates.ts",
+    "./errors": "./src/errors.ts",
+    "./fx": "./src/fx.ts",
     "./health-api": "./src/health-api.ts",
+    "./listings-api": "./src/listings-api.ts",
+    "./metrics": "./src/metrics.ts",
     "./product": "./src/product.ts"
   },
   "dependencies": {

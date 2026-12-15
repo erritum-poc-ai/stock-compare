@@ -1,0 +1,100 @@
+import { z } from 'zod';
+import { addDays, type CivilDate } from './dates.ts';
+
+/**
+ * Base currencies the comparison can be expressed in: USD (as traded), EUR, and
+ * every currency the ECB published a euro reference rate for on 2026-12-14.
+ * A currency the ECB later stops publishing shows gaps, never invented rates.
+ */
+export const baseCurrencies = [
+  'USD',
+  'EUR',
+  'AUD',
+  'BRL',
+  'CAD',
+  'CHF',
+  'CNY',
+  'CZK',
+  'DKK',
+  'GBP',
+  'HKD',
+  'HUF',
+  'IDR',
+  'ILS',
+  'INR',
+  'ISK',
+  'JPY',
+  'KRW',
+  'MXN',
+  'MYR',
+  'NOK',
+  'NZD',
+  'PHP',
+  'PLN',
+  'RON',
+  'SEK',
+  'SGD',
+  'THB',
+  'TRY',
+  'ZAR',
+] as const;
+
+export const baseCurrencySchema = z.enum(baseCurrencies);
+export type BaseCurrency = z.infer<typeof baseCurrencySchema>;
+
+/** ECB reference rates: units of `currency` per 1 EUR on `date`. */
+export interface EuroReferenceRate {
+  currency: string;
+  date: CivilDate;
+  unitsPerEuro: number;
+}
+
+/** A conversion rate for one equity session, from a specific ECB fix. */
+export interface SessionRate {
+  rate: number;
+  fixDate: CivilDate;
+  carried: boolean;
+}
+
+/** Fixes older than this many calendar days are not carried forward (ADR 0003). */
+export const maxCarryDays = 4;
+
+/**
+ * Looks up `rate(from → to)` for equity sessions using ECB euro reference rates.
+ *
+ * `rate = (to per EUR) / (from per EUR)`; EUR legs use 1. A session uses the fix
+ * on its date, else the latest fix within the previous {@link maxCarryDays}
+ * calendar days (flagged as carried). Both legs must come from the same fix.
+ */
+export function createRateLookup(
+  from: string,
+  to: string,
+  rates: readonly EuroReferenceRate[],
+): (date: CivilDate) => SessionRate | undefined {
+  const byDate = new Map<CivilDate, Map<string, number>>();
+  for (const rate of rates) {
+    if (!(rate.unitsPerEuro > 0) || !Number.isFinite(rate.unitsPerEuro)) continue;
+    let day = byDate.get(rate.date);
+    if (!day) {
+      day = new Map();
+      byDate.set(rate.date, day);
+    }
+    day.set(rate.currency, rate.unitsPerEuro);
+  }
+
+  const leg = (day: Map<string, number>, currency: string) =>
+    currency === 'EUR' ? 1 : day.get(currency);
+
+  return (date) => {
+    for (let back = 0; back <= maxCarryDays; back += 1) {
+      const fixDate = addDays(date, -back);
+      const day = byDate.get(fixDate);
+      if (!day) continue;
+      const fromPerEuro = leg(day, from);
+      const toPerEuro = leg(day, to);
+      if (fromPerEuro === undefined || toPerEuro === undefined) continue;
+      return { rate: toPerEuro / fromPerEuro, fixDate, carried: back > 0 };
+    }
+    return undefined;
+  };
+}
