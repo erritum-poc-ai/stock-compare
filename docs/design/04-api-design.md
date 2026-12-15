@@ -23,7 +23,7 @@ Clients need one stable, validated contract regardless of the data vendor. The A
 | Slice | Endpoint | Purpose |
 |---|---|---|
 | Scaffold | `GET /healthz` | Process liveness only; reports nothing about data freshness. |
-| 1 | `GET /v1/listings?q=&exchange=&cursor=` | Search the verified U.S. exchange-listed ADR catalogue (never the provider's beta search). Apply the same eligibility check to listing details, comparisons and export. |
+| 1 | `GET /v1/listings?q=&exchange=&cursor=` | Search the verified catalogue of U.S. exchange-listed common stocks and ADRs (never the provider's beta search). Apply the same eligibility check to listing details, comparisons and export. |
 | 1 | `GET /v1/listings/{listingId}` | Metadata, calendar, coverage, and limitations. |
 | 2 | `GET /v1/listings/{listingId}/observations?from=&to=` | Adjusted closes for one listing, where rights permit display. |
 | 3–4 | `POST /v1/comparisons` | Body: listing IDs, range, mode, base currency. Returns the chart spec, metrics, table rows, warnings and provenance. `POST` keeps a validated body; it is read-only and idempotent. |

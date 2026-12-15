@@ -1,6 +1,6 @@
 # ADR 0003: Currency conversion
 
-**Status:** Proposed (2026-12-15)
+**Status:** Proposed (2026-12-15). [D19](../design/open-questions.md) expands listing scope to common stocks alongside ADRs. The same USD default and conversion rules apply to both; no change to the FX source or methodology.
 
 ## Context
 
