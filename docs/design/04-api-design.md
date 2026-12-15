@@ -15,6 +15,7 @@ Clients need one stable, validated contract regardless of the data vendor. The A
 | A3 | Versioned paths (`/v1/...`). Additive fields within a version; breaking changes need `/v2`. |
 | A4 | Responses carrying licensed data include provenance (source, retrieval time, coverage, status) and an `attribution` object; the server omits fields the rights record does not permit. |
 | A5 | Bounded inputs: at most 10 listing IDs, date ranges validated as civil dates, query strings capped in length. |
+| A6 | Provider request budget (D21): responses that use Tiingo include `budget: { hourRemaining, dayRemaining, resetsAt }`. If a request would need more upstream calls than remain, the API returns `429 provider_budget_exhausted` with `Retry-After` and the same `budget` object, before making any upstream call. `GET /v1/status` reports the budget without data values. |
 
 **Non-functional targets, not claims:** p95 latency per the [master design](./00-design-doc.md); `Cache-Control: no-store` for licensed data until caching rights are confirmed.
 

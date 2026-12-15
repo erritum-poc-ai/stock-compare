@@ -1,6 +1,6 @@
 # ADR 0002: Market-data provider strategy
 
-**Status:** Proposed (2026-12-15); public release blocked on open question Q1. The listing scope referenced below was superseded by [D19](../design/open-questions.md): verify provider coverage for both common stocks and ADRs.
+**Status:** Proposed (2026-12-15); public release blocked on open question Q1. The listing scope referenced below was superseded by [D19](../design/open-questions.md): verify provider coverage for both common stocks and ADRs. The undecided-plan consequences below were superseded by [D20 and D21](../design/open-questions.md): the owner uses Starter with live, in-memory requests and an app-enforced request budget.
 
 ## Context
 
