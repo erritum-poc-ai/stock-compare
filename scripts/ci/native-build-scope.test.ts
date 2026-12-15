@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { needsNativeBuild } from './native-build-scope.ts';
+import { changesBuildTooling, needsNativeBuild } from './native-build-scope.ts';
 
 function diff(...paths: string[]): string {
   return `${paths.join('\0')}\0`;
@@ -47,6 +47,34 @@ describe('needsNativeBuild', () => {
     'rejects an empty or incomplete diff (%j)',
     (input) => {
       expect(needsNativeBuild(input)).toBe(true);
+    },
+  );
+});
+
+describe('changesBuildTooling', () => {
+  it.each(['.github/workflows/ci.yml', 'scripts/ci/native-build-scope.ts', '.nvmrc'])(
+    'reports %s as a build tooling change',
+    (file) => {
+      expect(changesBuildTooling(diff('apps/api/src/app.ts', file))).toBe(true);
+    },
+  );
+
+  it.each([
+    'apps/api/src/app.ts',
+    'apps/client/src/CompareScreen.tsx',
+    'apps/client/package.json',
+    'pnpm-lock.yaml',
+    '.github/workflows/codeql.yml',
+    'scripts/ci-notes.md',
+    'docs/scripts/ci/x.ts',
+  ])('leaves %s to the fingerprint comparison', (file) => {
+    expect(changesBuildTooling(diff(file))).toBe(false);
+  });
+
+  it.each(['', '\0x', 'apps/api/src/app.ts'])(
+    'rejects an empty or incomplete diff (%j)',
+    (input) => {
+      expect(changesBuildTooling(input)).toBe(true);
     },
   );
 });
