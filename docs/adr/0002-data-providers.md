@@ -26,6 +26,8 @@ Market data must sit behind swappable adapters with one production adapter (Tiin
 
 ## Alternatives
 
+See the [market-data provider review](../design/03-data-design.md#market-data-provider-review-2026-12-15) for the Tiingo, EODHD, Massive (Polygon), and Sharadar comparison and the proposed validation trial. The review recommends keeping Tiingo Starter for the owner-only MVP; it does not change this ADR's public-release gate.
+
 | Option | Advantages | Disadvantages |
 |---|---|---|
 | Yahoo/Stooq web endpoints in dev | Global coverage | Unofficial, terms risk, anti-bot challenges |
