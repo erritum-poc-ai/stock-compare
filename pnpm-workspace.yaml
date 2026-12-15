@@ -8,6 +8,10 @@ allowBuilds:
 # Limit the advisory fix to Expo's build-time fingerprint dependency.
 overrides:
   '@expo/fingerprint@0.22.0>minimatch': 11.0.12
+  # react-native-svg needs css-select only for its separate `react-native-svg/css` entry point
+  # (SvgCss, SvgCssUri, LocalSvg), which the app never imports. Dropping it removes css-what and its
+  # advisories (D29). Remove this line before importing `react-native-svg/css`.
+  'react-native-svg>css-select': '-'
 
 # Added by pnpm on first install for pinned releases younger than the default
 # minimum release age. Review and remove once these versions age out (decision D13).
