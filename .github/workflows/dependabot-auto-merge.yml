@@ -65,8 +65,9 @@ jobs:
             exit 0
           fi
 
-          # Every update auto-merges (patch, minor, major and digest-only bumps) except a major,
-          # or unclassified, update of React, React Native or the Expo SDK (decision D18).
+          # Patch, minor and digest-only bumps auto-merge. Every semver-major update stays open for
+          # owner review, and so does an unclassified update of React, React Native or the Expo SDK
+          # (decision D22, superseding D18).
           message=$(jq -r '.[0].commit.message' <<< "$commits")
           updates=$(awk '
             /^- dependency-name: / { if (name != "") print name "\t" type; name = $3; type = "" }
@@ -78,6 +79,10 @@ jobs:
             exit 0
           fi
           while IFS=$'\t' read -r name type; do
+            if [ "$type" = "version-update:semver-major" ]; then
+              echo "PR #$number updates $name to a new major version; majors need owner review."
+              exit 0
+            fi
             case "$name" in
               react | react-dom | react-native | react-native-web | @react-native/* | @types/react | expo | expo-* | @expo/*)
                 case "$type" in
