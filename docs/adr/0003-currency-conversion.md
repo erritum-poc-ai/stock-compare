@@ -4,7 +4,7 @@
 
 ## Context
 
-Users choose a base currency. Conversion needs a documented source, date handling and inversion rule. Tiingo FX is beta and internal-use only.
+The MVP uses USD-quoted U.S. ADRs. USD is the default and requires no FX lookup; users can still express returns in another supported base currency. Conversion uses the U.S. ADR price, not the underlying foreign shares, and needs a documented source, date handling and inversion rule. Tiingo FX is beta and internal-use only.
 
 ## Decision
 

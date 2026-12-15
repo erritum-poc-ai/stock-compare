@@ -1,6 +1,6 @@
 # Stock Compare
 
-Compare historical stock performance, total return, risk and currency-adjusted results on iOS, Android and web.
+Compare historical performance, total return and risk for U.S. exchange-listed American Depositary Receipts (ADRs) on iOS, Android and web. The planned MVP shows USD returns by default and supports conversion to a selected base currency.
 
 **Status:** scaffold for design review. There is no market-data feature yet. This app is for analysis only. It gives no investment advice and does not trade.
 
@@ -30,4 +30,4 @@ Code: [MIT](./LICENSE). Market data is not covered by this licence and is never 
 
 ## Data licensing
 
-Public use is blocked until written data rights are in place. See open question Q1 in [docs/design/open-questions.md](./docs/design/open-questions.md).
+The first version with real data is for the owner’s personal use, subject to verified provider coverage and plan permissions. Public or shared use is out of scope until written data rights are in place. See open question Q1 in [docs/design/open-questions.md](./docs/design/open-questions.md).
