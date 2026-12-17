@@ -5,7 +5,7 @@
 | Document | Decision log and open questions |
 | Parent | [Master design](./00-design-doc.md) |
 | Status | Draft for review |
-| Revision | 1.11 |
+| Revision | 1.12 |
 | Owner | Product owner (to confirm) |
 
 Never rewrite an accepted decision; add a new row that supersedes it.
@@ -47,6 +47,7 @@ Never rewrite an accepted decision; add a new row that supersedes it.
 | D31 | 2026-12-15 | Accept D2 and [ADR 0001](../adr/0001-framework.md): Expo + Expo Router + React Native (react-native-web for web) with a Node/Hono API and shared TypeScript in `packages/core`. Flutter, Kotlin Multiplatform and Capacitor/Ionic are added to the ADR's alternatives. | Owner review. One TypeScript codebase shares validated domain and financial logic between API and client on all three platforms; none of the added alternatives keeps that without a rewrite or a WebView-based mobile UI. | Accepted | Owner |
 | D32 | 2026-12-15 | Write only erasable TypeScript: no enums, namespaces, parameter properties or other syntax that needs code generation. `erasableSyntaxOnly` in the root `tsconfig.json` enforces it for the API, core and scripts, and CI starts the API from source (`node src/server.ts`) and checks `/v1/status`. | `pnpm dev:api` runs TypeScript with Node's type stripping, which rejects such syntax at startup. `UpstreamError` used parameter properties, so the dev server crashed while typecheck and the esbuild bundle passed. | Accepted | Engineering |
 | D33 | 2026-12-15 | Run the offline integration and stress harness (`pnpm test:stress`, [results](../testing/integration-stress.md)) in CI. It uses deterministic Tiingo and ECB stubs, never live providers or credentials, and gates on correctness, request-budget and provider-concurrency bounds only. Latency baselines are recorded for same-machine comparison, not enforced in CI. | Issue #33. Shared CI runners vary too much for reliable latency gates; the correctness and bound assertions are deterministic. | Accepted | Engineering |
+| D34 | 2026-12-17 | The Expo upgrade (D30) covers every newer stable `expo` release, major, minor or patch, not only new SDK majors. The daily check compares the full installed `expo` version with npm's `latest` tag and opens a tracking issue (`Upgrade Expo SDK <old> to <new>`); the scheduled agent task then runs `expo install expo@~<new>` and `expo install --fix` so the bundled modules (such as `expo-router`) move with it, with full native builds. Upgrade PRs stay for owner review (D22). First applied for 58.1.3 to 58.1.4. | Owner request. Dependabot's weekly run and 3-day cooldown delayed SDK patch releases, and a lone Dependabot bump of `expo` skips `expo install --fix`. | Accepted | Owner |
 
 ## Open questions
 
