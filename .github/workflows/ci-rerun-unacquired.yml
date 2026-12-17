@@ -1,0 +1,63 @@
+name: Rerun CI jobs no runner picked up
+
+# GitHub-hosted macOS arm64 runners (`macos-26`) sometimes run out of capacity. GitHub then cancels
+# the job before it starts ("The job was not acquired by Runner of type hosted even after multiple
+# attempts"), which fails the required iOS check although nothing was built. This workflow reruns
+# such a CI run's failed and cancelled jobs, up to twice per run (D35). Jobs that started, and runs
+# cancelled because a newer push superseded them, are left alone.
+#
+# It runs from the default branch on `workflow_run`, never checks out or executes repository or
+# pull-request code, and only calls the Actions API.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  rerun:
+    name: Rerun jobs that never got a runner
+    if: >-
+      github.repository == 'erritum-poc-ai/stock-compare' &&
+      github.event.workflow_run.run_attempt < 3 &&
+      (github.event.workflow_run.conclusion == 'failure' ||
+       github.event.workflow_run.conclusion == 'cancelled')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      checks: read
+    steps:
+      - name: Rerun if a job was not acquired by a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          set -euo pipefail
+
+          # Jobs of this attempt that ended without running a single step.
+          unstarted=$(gh api "repos/$REPOSITORY/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" \
+            --jq '.jobs[] | select((.conclusion == "failure" or .conclusion == "cancelled") and ((.steps // []) | length) == 0) | [.id, .name] | @tsv')
+          if [ -z "$unstarted" ]; then
+            echo "No job of run $RUN_ID attempt $ATTEMPT ended before it started; nothing to do."
+            exit 0
+          fi
+
+          stuck=""
+          while IFS=$'\t' read -r id name; do
+            if gh api "repos/$REPOSITORY/check-runs/$id/annotations" --jq '.[].message' |
+              grep -q 'not acquired by Runner'; then
+              echo "Job '$name' ($id) was never acquired by a runner."
+              stuck=yes
+            fi
+          done <<< "$unstarted"
+          if [ -z "$stuck" ]; then
+            echo "Unstarted jobs were cancelled for another reason (for example a newer push); not rerunning."
+            exit 0
+          fi
+
+          gh run rerun "$RUN_ID" --failed --repo "$REPOSITORY"
+          echo "Requested a rerun of the failed and cancelled jobs of run $RUN_ID (attempt $((ATTEMPT + 1)))."
