@@ -21,6 +21,7 @@
     "typecheck": "tsc --noEmit && pnpm --filter @stock-compare/client typecheck",
     "test": "vitest run",
     "test:stress": "pnpm --filter @stock-compare/api stress",
+    "test:smoke:dev": "pnpm --filter @stock-compare/api smoke:dev",
     "security:secrets": "secretlint --maskSecrets \"**/*\"",
     "security:audit": "pnpm audit --audit-level high"
   },
