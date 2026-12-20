@@ -22,3 +22,7 @@
 - **IAM:** Prefer attaching versioned platform IAM profiles (`iam_profiles = ["ssm-deploy-targets", "spa-cloudfront-s3", "http-api-lambda-apigw"]`) via `erritum-lz-baseline-stock-compare-dev` instead of maintaining bespoke `infra/iam-apply-policy.example.json` policies.
 - **SSM deploy-target discovery (`infra/deploy_targets.tf`, `publish_ssm_deploy_targets = true`):** Publishes runtime deploy targets (`api_url`, `lambda_function_name`, `web_bucket`, `cloudfront_distribution_id`) under `/erritum/repos/stock-compare/dev/deploy/*` so `.github/workflows/deploy-dev.yml` discovers them dynamically via AWS OIDC (falling back to GitHub Environment `vars.*` until enabled).
 - **GitHub Actions ↔ HCP Standard traceback (`.github/workflows/terraform-dev.yml`, ADR 0007 Path 3A):** Runs Terraform `fmt`, `validate`, and mock tests on every `infra/**` PR/push. Once `create_ci_team = true` and `vcs_enabled = false` are applied in `erritum-lz-bootstrap`, store the workspace-scoped `team-stock-compare-dev-ci` token as repository secret `TF_API_TOKEN` and set repository variable `ENABLE_HCP_ACTIONS_RUNS = "true"` to enable PR speculative-plan traceback, `dev` auto-apply on merge to `main`, and chained `deploy-dev.yml` execution.
+
+## Live pilot status
+
+- `stock-compare-dev` runs via ADR 0007 Path 3A (`.github/workflows/terraform-dev.yml` -> `reusable-app-terraform.yml`) with workspace-scoped HCP Team `team-stock-compare-dev-ci` and SSM deploy-target discovery (`/erritum/repos/stock-compare/dev/deploy/*`).
