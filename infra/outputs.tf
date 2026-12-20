@@ -1,0 +1,21 @@
+output "resolved_landing_zone_context" {
+  description = "Landing-zone metadata resolved from account-local SSM Parameter Store."
+  value = {
+    account_id      = data.aws_ssm_parameter.account_id.value
+    deploy_role_arn = data.aws_ssm_parameter.deploy_role_arn.value
+    plan_role_arn   = data.aws_ssm_parameter.plan_role_arn.value
+    primary_region  = data.aws_ssm_parameter.primary_region.value
+    shared_vpc_id   = data.aws_ssm_parameter.shared_vpc_id.value
+  }
+  sensitive = true
+}
+
+output "resolved_primary_region" {
+  description = "Selected AWS Region verified from account-local SSM Parameter Store."
+  value       = nonsensitive(data.aws_ssm_parameter.primary_region.value)
+}
+
+output "resolved_shared_vpc_id" {
+  description = "Shared VPC ID published in account-local SSM ('none' in Phase 1)."
+  value       = nonsensitive(data.aws_ssm_parameter.shared_vpc_id.value)
+}
