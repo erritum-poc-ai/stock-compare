@@ -16,6 +16,19 @@ mock_provider "aws" {
   }
 }
 
+mock_provider "aws" {
+  alias           = "cloudfront_acm"
+  override_during = plan
+}
+
+mock_provider "archive" {
+  override_during = plan
+}
+
+mock_provider "cloudflare" {
+  override_during = plan
+}
+
 override_data {
   override_during = plan
   target          = data.aws_ssm_parameter.account_id
