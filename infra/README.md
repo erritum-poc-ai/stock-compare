@@ -20,3 +20,4 @@
   - Shared root zone settings (TLS `Full (Strict)`, DNSSEC, apex/CAA/email records) live in `landing-zone-aws/terraform/cloudflare/`.
   - All ACM DNS-validation CNAMEs and CloudFront CNAMEs are pinned to `proxied = false` so AWS certificate issuance/renewal succeeds cleanly.
 - **IAM:** Before enabling Slice 4B, attach the IAM Access Analyzer–validated policy template in `infra/iam-apply-policy.example.json` to `erritum-stock-compare-dev-hcp-deploy-apply` via `erritum-lz-baseline-stock-compare-dev`.
+- **Artifact deploys:** After Terraform creates the Lambda and S3/CloudFront resources, trigger the manual `.github/workflows/deploy-dev.yml` workflow (`environment: dev`, keyless GitHub Actions OIDC) to push `apps/api/dist/lambda.mjs` and `apps/client/dist/`.
