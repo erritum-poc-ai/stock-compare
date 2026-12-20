@@ -13,13 +13,13 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - "infra/**"
-      - ".github/workflows/terraform-dev.yml"
+      - 'infra/**'
+      - '.github/workflows/terraform-dev.yml'
   push:
     branches: [main]
     paths:
-      - "infra/**"
-      - ".github/workflows/terraform-dev.yml"
+      - 'infra/**'
+      - '.github/workflows/terraform-dev.yml'
   workflow_dispatch:
 
 permissions:
@@ -38,7 +38,7 @@ jobs:
 
       - uses: hashicorp/setup-terraform@v4
         with:
-          terraform_version: "1.17.3"
+          terraform_version: '1.17.3'
           terraform_wrapper: false
 
       - name: Terraform fmt check
@@ -57,9 +57,9 @@ jobs:
     if: vars.ENABLE_HCP_ACTIONS_RUNS == 'true'
     uses: erritum-poc-ai/landing-zone-aws/.github/workflows/reusable-app-terraform.yml@main
     with:
-      workspace: "stock-compare-dev"
-      environment: "dev"
-      working_directory: "infra"
+      workspace: 'stock-compare-dev'
+      environment: 'dev'
+      working_directory: 'infra'
       auto_apply: true
     secrets:
       TF_API_TOKEN: ${{ secrets.TF_API_TOKEN }}
