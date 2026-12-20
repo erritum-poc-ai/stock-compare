@@ -116,3 +116,33 @@ variable "api_log_retention_days" {
   type        = number
   default     = 14
 }
+
+variable "enable_public_dev_web" {
+  description = "Opt-in Slice 4B: provision 100% Terraform static web hosting (private S3 bucket + CloudFront OAC with SPA fallback). Keep false until the apply IAM policy is updated."
+  type        = bool
+  default     = false
+}
+
+variable "cloudflare_zone_id" {
+  description = "Optional 32-hex Cloudflare Zone ID (supplied privately via HCP workspace variable) to create custom-domain ACM certificates and Cloudflare DNS records."
+  type        = string
+  default     = null
+  sensitive   = true
+
+  validation {
+    condition     = var.cloudflare_zone_id == null || can(regex("^[0-9a-f]{32}$", var.cloudflare_zone_id))
+    error_message = "cloudflare_zone_id must be null or a 32-character lowercase hexadecimal Cloudflare zone ID."
+  }
+}
+
+variable "web_hostname" {
+  description = "Optional custom FQDN for the public dev web SPA (e.g. dev.stock-compare.example.com). Requires cloudflare_zone_id and enable_public_dev_web = true."
+  type        = string
+  default     = null
+}
+
+variable "api_hostname" {
+  description = "Optional custom FQDN for the public dev API (e.g. api-dev.stock-compare.example.com). Requires cloudflare_zone_id and enable_public_dev_api = true."
+  type        = string
+  default     = null
+}

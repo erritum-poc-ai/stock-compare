@@ -18,5 +18,9 @@ terraform {
       source  = "hashicorp/archive"
       version = ">= 2.7.0, < 3.0.0"
     }
+    cloudflare = {
+      source  = "cloudflare/cloudflare"
+      version = ">= 5.0.0, < 6.0.0"
+    }
   }
 }
