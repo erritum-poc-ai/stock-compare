@@ -1,0 +1,13 @@
+{
+  // AWS Amplify Gen 3 static SPA configuration for Stock Compare (Expo web export).
+  // Build-time EXPO_PUBLIC_API_URL is set per environment via `aws amplifygen3 var set`
+  // (never committed here; never put secrets in EXPO_PUBLIC_*).
+  "name": "stock-compare-dev",
+  "deploy": {
+    "install": "pnpm install --frozen-lockfile",
+    "build": "pnpm build:web",
+    "output_directory": "apps/client/dist",
+  },
+  // Serve /index.html only for extensionless client-side paths; missing assets keep 404.
+  "spa_fallback": "/index.html",
+}
