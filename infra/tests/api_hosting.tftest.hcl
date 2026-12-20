@@ -58,8 +58,8 @@ run "disabled_by_default_creates_zero_hosting_resources" {
   command = plan
 
   assert {
-    condition     = length(aws_lambda_function.api) == 0 && length(aws_apigatewayv2_api.api) == 0 && length(aws_s3_bucket.web) == 0 && length(aws_cloudfront_distribution.web) == 0 && length(cloudflare_dns_record.web) == 0
-    error_message = "Slice 4B must create zero billable web, API, or DNS resources by default."
+    condition     = length(aws_lambda_function.api) == 0 && length(aws_apigatewayv2_api.api) == 0 && length(aws_s3_bucket.web) == 0 && length(aws_cloudfront_distribution.web) == 0 && length(cloudflare_dns_record.web) == 0 && length(aws_ssm_parameter.deploy_targets) == 0
+    error_message = "Slice 4B must create zero billable web, API, DNS, or deploy-target SSM resources by default."
   }
 }
 
@@ -95,12 +95,13 @@ run "enabled_public_dev_api_and_web_enforce_throttling_oac_and_dns_only_records"
   }
 
   variables {
-    enable_public_dev_api    = true
-    enable_public_dev_web    = true
-    cloudflare_zone_id       = "0123456789abcdef0123456789abcdef"
-    web_hostname             = "dev.stock-compare.example.invalid"
-    api_hostname             = "api-dev.stock-compare.example.invalid"
-    api_allowed_cors_origins = ["https://dev.stock-compare.example.invalid"]
+    enable_public_dev_api      = true
+    enable_public_dev_web      = true
+    publish_ssm_deploy_targets = true
+    cloudflare_zone_id         = "0123456789abcdef0123456789abcdef"
+    web_hostname               = "dev.stock-compare.example.invalid"
+    api_hostname               = "api-dev.stock-compare.example.invalid"
+    api_allowed_cors_origins   = ["https://dev.stock-compare.example.invalid"]
   }
 
   assert {
@@ -116,6 +117,11 @@ run "enabled_public_dev_api_and_web_enforce_throttling_oac_and_dns_only_records"
   assert {
     condition     = cloudflare_dns_record.web_acm_validation[0].proxied == false && cloudflare_dns_record.api_acm_validation[0].proxied == false && cloudflare_dns_record.web[0].proxied == false && cloudflare_dns_record.api[0].proxied == false
     error_message = "ACM validation CNAMEs and CloudFront/API CNAMEs must stay DNS-only (proxied = false)."
+  }
+
+  assert {
+    condition     = aws_ssm_parameter.deploy_targets["api_url"].name == "/erritum/repos/stock-compare/dev/deploy/api_url" && aws_ssm_parameter.deploy_targets["api_url"].value == "https://api-dev.stock-compare.example.invalid" && aws_ssm_parameter.deploy_targets["web_bucket"].name == "/erritum/repos/stock-compare/dev/deploy/web_bucket" && aws_ssm_parameter.deploy_targets["cloudfront_distribution_id"].name == "/erritum/repos/stock-compare/dev/deploy/cloudfront_distribution_id" && aws_ssm_parameter.deploy_targets["lambda_function_name"].name == "/erritum/repos/stock-compare/dev/deploy/lambda_function_name"
+    error_message = "Opt-in publish_ssm_deploy_targets must publish all four deploy targets under /erritum/repos/stock-compare/dev/deploy/*."
   }
 }
 

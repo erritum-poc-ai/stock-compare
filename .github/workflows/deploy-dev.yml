@@ -11,6 +11,16 @@ on:
         description: Build and sync Expo static web SPA to S3 + invalidate CloudFront
         type: boolean
         default: true
+  workflow_call:
+    inputs:
+      deploy_api:
+        description: Build and deploy synthetic dev API Lambda bundle
+        type: boolean
+        default: true
+      deploy_web:
+        description: Build and sync Expo static web SPA to S3 + invalidate CloudFront
+        type: boolean
+        default: true
 
 permissions:
   id-token: write
@@ -44,13 +54,42 @@ jobs:
           role-to-assume: ${{ vars.AWS_DEV_DEPLOY_ROLE_ARN }}
           aws-region: ap-southeast-2
 
+      - name: Resolve deploy targets from account-local SSM Parameter Store (with GitHub vars fallback)
+        id: targets
+        shell: bash
+        env:
+          FALLBACK_API_URL: ${{ vars.DEV_API_URL }}
+          FALLBACK_WEB_BUCKET: ${{ vars.DEV_WEB_BUCKET }}
+          FALLBACK_CF_DIST_ID: ${{ vars.DEV_CLOUDFRONT_DISTRIBUTION_ID }}
+          FALLBACK_LAMBDA_NAME: erritum-stock-compare-dev-api
+        run: |
+          SSM_JSON=$(aws ssm get-parameters-by-path \
+            --path "/erritum/repos/stock-compare/dev/deploy" \
+            --query "Parameters[].{Name:Name,Value:Value}" \
+            --output json 2>/dev/null || echo "[]")
+
+          python3 - "$SSM_JSON" <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os, sys
+          params = {p["Name"].rsplit("/", 1)[-1]: p["Value"] for p in json.loads(sys.argv[1] or "[]")}
+          api_url = params.get("api_url") or os.environ.get("FALLBACK_API_URL", "")
+          web_bucket = params.get("web_bucket") or os.environ.get("FALLBACK_WEB_BUCKET", "")
+          cf_dist_id = params.get("cloudfront_distribution_id") or os.environ.get("FALLBACK_CF_DIST_ID", "")
+          lambda_name = params.get("lambda_function_name") or os.environ.get("FALLBACK_LAMBDA_NAME", "")
+          source = "ssm" if params else "github-vars"
+          print(f"api_url={api_url}")
+          print(f"web_bucket={web_bucket}")
+          print(f"cloudfront_distribution_id={cf_dist_id}")
+          print(f"lambda_function_name={lambda_name}")
+          print(f"source={source}")
+          PY
+
       - name: Build and deploy synthetic dev API Lambda
         if: ${{ inputs.deploy_api }}
         run: |
           pnpm build:api:lambda
           (cd apps/api/dist && zip -q /tmp/lambda.zip lambda.mjs)
           aws lambda update-function-code \
-            --function-name erritum-stock-compare-dev-api \
+            --function-name "${{ steps.targets.outputs.lambda_function_name }}" \
             --zip-file fileb:///tmp/lambda.zip \
             --no-cli-pager
 
@@ -60,14 +99,14 @@ jobs:
           EXPO_NO_DOTENV: '1'
           EXPO_OFFLINE: '1'
           EXPO_NO_TELEMETRY: '1'
-          EXPO_PUBLIC_API_URL: ${{ vars.DEV_API_URL }}
+          EXPO_PUBLIC_API_URL: ${{ steps.targets.outputs.api_url }}
         run: |
           test -n "$EXPO_PUBLIC_API_URL"
-          test -n "${{ vars.DEV_WEB_BUCKET }}"
-          test -n "${{ vars.DEV_CLOUDFRONT_DISTRIBUTION_ID }}"
+          test -n "${{ steps.targets.outputs.web_bucket }}"
+          test -n "${{ steps.targets.outputs.cloudfront_distribution_id }}"
           pnpm build:web
-          aws s3 sync apps/client/dist/ "s3://${{ vars.DEV_WEB_BUCKET }}/" --delete --no-progress
+          aws s3 sync apps/client/dist/ "s3://${{ steps.targets.outputs.web_bucket }}/" --delete --no-progress
           aws cloudfront create-invalidation \
-            --distribution-id "${{ vars.DEV_CLOUDFRONT_DISTRIBUTION_ID }}" \
+            --distribution-id "${{ steps.targets.outputs.cloudfront_distribution_id }}" \
             --paths "/*" \
             --no-cli-pager
