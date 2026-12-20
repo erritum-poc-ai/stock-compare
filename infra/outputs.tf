@@ -19,3 +19,33 @@ output "resolved_shared_vpc_id" {
   description = "Shared VPC ID published in account-local SSM ('none' in Phase 1)."
   value       = nonsensitive(data.aws_ssm_parameter.shared_vpc_id.value)
 }
+
+output "api_endpoint" {
+  description = "Public dev HTTP API base URL (null when enable_public_dev_api is false)."
+  value       = var.enable_public_dev_api ? aws_apigatewayv2_api.api[0].api_endpoint : null
+}
+
+output "api_lambda_function_name" {
+  description = "Lambda function name for the synthetic dev API (null when enable_public_dev_api is false)."
+  value       = var.enable_public_dev_api ? aws_lambda_function.api[0].function_name : null
+}
+
+output "web_bucket_name" {
+  description = "Private S3 bucket name storing the built Expo web SPA (null when enable_public_dev_web is false)."
+  value       = var.enable_public_dev_web ? aws_s3_bucket.web[0].bucket : null
+}
+
+output "web_cloudfront_domain_name" {
+  description = "CloudFront distribution domain name for the Expo web SPA (null when enable_public_dev_web is false)."
+  value       = var.enable_public_dev_web ? aws_cloudfront_distribution.web[0].domain_name : null
+}
+
+output "web_url" {
+  description = "Public HTTPS URL for the Stock Compare dev web SPA (custom Cloudflare domain if configured, else CloudFront domain)."
+  value       = local.enable_web_custom_domain ? "https://${var.web_hostname}" : (var.enable_public_dev_web ? "https://${aws_cloudfront_distribution.web[0].domain_name}" : null)
+}
+
+output "api_custom_url" {
+  description = "Custom Cloudflare HTTPS URL for the Stock Compare dev API (null unless cloudflare_zone_id and api_hostname are set)."
+  value       = local.enable_api_custom_domain ? "https://${var.api_hostname}" : null
+}
