@@ -140,3 +140,9 @@ variable "api_hostname" {
   type        = string
   default     = null
 }
+
+variable "publish_ssm_deploy_targets" {
+  description = "Opt-in: publish runtime deploy targets under /erritum/repos/<repo>/<env>/deploy/* in account-local SSM Parameter Store for keyless GitHub Actions discovery. Enable after attaching the ssm-deploy-targets IAM profile in workload-account-baseline."
+  type        = bool
+  default     = false
+}
