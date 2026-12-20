@@ -11,13 +11,20 @@ locals {
   api_name = "erritum-${var.repo_name}-${var.environment}-api"
 }
 
+# Inline bootstrap zip so remote HCP Terraform runs never depend on an
+# uncommitted dist/lambda.mjs; real code updates are pushed by the manual
+# GitHub Actions OIDC deploy workflow (.github/workflows/deploy-dev.yml).
 data "archive_file" "api_lambda" {
   count = var.enable_public_dev_api ? 1 : 0
 
   type             = "zip"
-  source_file      = "${path.module}/${var.api_lambda_bundle_path}"
   output_file_mode = "0644"
-  output_path      = "${path.module}/.terraform/${local.api_name}.zip"
+  output_path      = "${path.module}/.terraform/${local.api_name}-bootstrap.zip"
+
+  source {
+    content  = "export const handler = async () => ({ statusCode: 503, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ status: 'awaiting_initial_deploy' }) });\n"
+    filename = "lambda.mjs"
+  }
 }
 
 data "aws_iam_policy_document" "api_lambda_assume" {
@@ -91,6 +98,10 @@ resource "aws_lambda_function" "api" {
     aws_cloudwatch_log_group.api_lambda,
     aws_iam_role_policy_attachment.api_lambda_basic_logs,
   ]
+
+  lifecycle {
+    ignore_changes = [filename, source_code_hash]
+  }
 }
 
 resource "aws_apigatewayv2_api" "api" {

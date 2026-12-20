@@ -1,0 +1,73 @@
+name: Deploy Dev (Keyless OIDC)
+
+on:
+  workflow_dispatch:
+    inputs:
+      deploy_api:
+        description: Build and deploy synthetic dev API Lambda bundle
+        type: boolean
+        default: true
+      deploy_web:
+        description: Build and sync Expo static web SPA to S3 + invalidate CloudFront
+        type: boolean
+        default: true
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+jobs:
+  deploy-dev:
+    name: Build & deploy dev artifacts
+    runs-on: ubuntu-latest
+    environment: dev
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Configure keyless AWS credentials via GitHub OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEV_DEPLOY_ROLE_ARN }}
+          aws-region: ap-southeast-2
+
+      - name: Build and deploy synthetic dev API Lambda
+        if: ${{ inputs.deploy_api }}
+        run: |
+          pnpm build:api:lambda
+          (cd apps/api/dist && zip -q /tmp/lambda.zip lambda.mjs)
+          aws lambda update-function-code \
+            --function-name erritum-stock-compare-dev-api \
+            --zip-file fileb:///tmp/lambda.zip \
+            --no-cli-pager
+
+      - name: Build and deploy Expo static web SPA
+        if: ${{ inputs.deploy_web }}
+        env:
+          EXPO_NO_DOTENV: '1'
+          EXPO_OFFLINE: '1'
+          EXPO_NO_TELEMETRY: '1'
+          EXPO_PUBLIC_API_URL: ${{ vars.DEV_API_URL }}
+        run: |
+          test -n "$EXPO_PUBLIC_API_URL"
+          test -n "${{ vars.DEV_WEB_BUCKET }}"
+          test -n "${{ vars.DEV_CLOUDFRONT_DISTRIBUTION_ID }}"
+          pnpm build:web
+          aws s3 sync apps/client/dist/ "s3://${{ vars.DEV_WEB_BUCKET }}/" --delete --no-progress
+          aws cloudfront create-invalidation \
+            --distribution-id "${{ vars.DEV_CLOUDFRONT_DISTRIBUTION_ID }}" \
+            --paths "/*" \
+            --no-cli-pager
