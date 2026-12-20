@@ -61,12 +61,6 @@ variable "enable_public_dev_api" {
   default     = false
 }
 
-variable "api_lambda_bundle_path" {
-  description = "Path (relative to infra/) of the built Lambda ESM bundle produced by `pnpm build:api:lambda`."
-  type        = string
-  default     = "../apps/api/dist/lambda.mjs"
-}
-
 variable "api_allowed_cors_origins" {
   description = "Exact browser origins permitted to call the public dev API via CORS (e.g. your Amplify Gen 3 dev URL)."
   type        = list(string)

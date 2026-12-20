@@ -40,6 +40,11 @@ output "web_cloudfront_domain_name" {
   value       = var.enable_public_dev_web ? aws_cloudfront_distribution.web[0].domain_name : null
 }
 
+output "web_cloudfront_distribution_id" {
+  description = "CloudFront distribution ID for cache invalidation during artifact deploys (null when enable_public_dev_web is false)."
+  value       = var.enable_public_dev_web ? aws_cloudfront_distribution.web[0].id : null
+}
+
 output "web_url" {
   description = "Public HTTPS URL for the Stock Compare dev web SPA (custom Cloudflare domain if configured, else CloudFront domain)."
   value       = local.enable_web_custom_domain ? "https://${var.web_hostname}" : (var.enable_public_dev_web ? "https://${aws_cloudfront_distribution.web[0].domain_name}" : null)
