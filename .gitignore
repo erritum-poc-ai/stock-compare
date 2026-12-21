@@ -16,8 +16,3 @@ expo-env.d.ts
 *.keystore
 *.p12
 *.mobileprovision
-.terraform/
-*.tfstate
-*.tfstate.*
-*.tfvars
-!*.tfvars.example
