@@ -1,6 +1,0 @@
-{
-  "schema_version": "1.0",
-  "platform": "erritum-poc-ai/landing-zone-aws",
-  "workload": "stock-compare",
-  "environments": ["dev"]
-}

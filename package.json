@@ -14,7 +14,6 @@
     "dev:api": "pnpm --filter @stock-compare/api dev",
     "build": "pnpm build:api && pnpm --filter @stock-compare/client build",
     "build:api": "pnpm --filter @stock-compare/api build",
-    "build:api:lambda": "pnpm --filter @stock-compare/api build:lambda",
     "build:web": "pnpm --filter @stock-compare/client build:web",
     "format:check": "prettier --check .",
     "format:fix": "prettier --write .",

@@ -26,10 +26,6 @@ pnpm web      # run in a second terminal
 
 See the [user guide](./docs/user-guide.md) for Tiingo setup, mobile testing, and troubleshooting. See [CONTRIBUTING.md](./CONTRIBUTING.md) for checks and native builds, and [the master design](./docs/design/00-design-doc.md) for scope.
 
-## AWS landing zone
-
-`stock-compare` is registered for a planned `dev` pilot only. The [membership marker](./.landing-zone.json) records inventory membership, not a deployment. See the [landing-zone onboarding guide](https://github.com/erritum-poc-ai/landing-zone-aws/blob/main/docs/workload-migration.md), [public registry catalogue](https://github.com/erritum-poc-ai/landing-zone-aws/blob/main/registry/catalogue.md), and [dev pilot plan and smoke test](./docs/testing/landing-zone-dev-pilot.md).
-
 ## Licence
 
 Code: [MIT](./LICENSE). Market data is not covered by this licence and is never committed.
