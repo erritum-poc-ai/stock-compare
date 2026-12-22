@@ -5,7 +5,7 @@
 | Document | Decision log and open questions |
 | Parent | [Master design](./00-design-doc.md) |
 | Status | Draft for review |
-| Revision | 1.13 |
+| Revision | 1.14 |
 | Owner | Product owner (to confirm) |
 
 Never rewrite an accepted decision; add a new row that supersedes it.
@@ -49,6 +49,7 @@ Never rewrite an accepted decision; add a new row that supersedes it.
 | D33 | 2026-12-15 | Run the offline integration and stress harness (`pnpm test:stress`, [results](../testing/integration-stress.md)) in CI. It uses deterministic Tiingo and ECB stubs, never live providers or credentials, and gates on correctness, request-budget and provider-concurrency bounds only. Latency baselines are recorded for same-machine comparison, not enforced in CI. | Issue #33. Shared CI runners vary too much for reliable latency gates; the correctness and bound assertions are deterministic. | Accepted | Engineering |
 | D34 | 2026-12-17 | The Expo upgrade (D30) covers every newer stable `expo` release, major, minor or patch, not only new SDK majors. The daily check compares the full installed `expo` version with npm's `latest` tag and opens a tracking issue (`Upgrade Expo SDK <old> to <new>`); the scheduled agent task then runs `expo install expo@~<new>` and `expo install --fix` so the bundled modules (such as `expo-router`) move with it, with full native builds. Upgrade PRs stay for owner review (D22). First applied for 58.1.3 to 58.1.4. | Owner request. Dependabot's weekly run and 3-day cooldown delayed SDK patch releases, and a lone Dependabot bump of `expo` skips `expo install --fix`. | Accepted | Owner |
 | D35 | 2026-12-17 | When GitHub cancels a CI job because no hosted runner acquired it, `ci-rerun-unacquired.yml` reruns that run's failed and cancelled jobs automatically, at most twice per run. The iOS job stays on free `macos-26` (arm64) runners; `macos-26-intel` and paid larger runners are not used. | The iOS build itself takes about 7–10 minutes, like Android, but `macos-26` capacity shortages added 5–15 minute queues, and in [run 49997619397](https://github.com/erritum-poc-ai/stock-compare/actions/runs/49997619397) GitHub cancelled the job after 15 minutes without starting it, failing the required check. A rerun costs nothing and needs no new runner type. Intel images are slower and being retired after macOS 26; larger runners are billed. | Accepted | Owner |
+| D36 | 2026-12-22 | Scoped override `'simple-plist@1.3.1>plist': 6.0.1` in `pnpm-workspace.yaml`, with `plist@6.0.1` added to `minimumReleaseAgeExclude` (D13, published `2026-12-21`). Remove the override when `xcode`/`simple-plist` ships a fix, and remove the release-age exemption once `6.0.1` ages out. Applied retroactively to document [PR #53](https://github.com/erritum-poc-ai/stock-compare/pull/53) (`99a1f4e`). | Clears the high-severity advisory [GHSA-rwwr-mcmf-whxp](https://github.com/advisories/GHSA-rwwr-mcmf-whxp) (`plist < 5.0.1`, reached via `simple-plist@1.3.1 > xcode@4.0.0 > @expo/config-plugins@58.0.14`) using the latest stable version (`6.0.1`) rather than `5.2.2`, per owner preference. `plist` 6.x is ESM-only; Node 26 supports `require(esm)` for `simple-plist@1.3.1`, and `stringify`/`parse` round-trip plus CI checks passed. | Accepted | Owner |
 
 ## Open questions
 
