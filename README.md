@@ -24,7 +24,7 @@ pnpm dev:api  # keep running in the first terminal
 pnpm web      # run in a second terminal
 ```
 
-See the [user guide](./docs/user-guide.md) for Tiingo setup, mobile testing, and troubleshooting. See [CONTRIBUTING.md](./CONTRIBUTING.md) for checks and native builds, and [the master design](./docs/design/00-design-doc.md) for scope.
+See the [user guide](./docs/user-guide.md) for Tiingo setup, mobile testing, and troubleshooting. See [CONTRIBUTING.md](./CONTRIBUTING.md) for checks and native builds, [the master design](./docs/design/00-design-doc.md) for scope, and the [Azure landing-zone integration assessment](./docs/azure-landing-zone-assessment.md) for planned cloud hosting.
 
 ## Licence
 
