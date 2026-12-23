@@ -26,9 +26,9 @@ pnpm web      # run in a second terminal
 
 See the [user guide](./docs/user-guide.md) for Tiingo setup, mobile testing, and troubleshooting. See [CONTRIBUTING.md](./CONTRIBUTING.md) for checks and native builds and [the master design](./docs/design/00-design-doc.md) for scope.
 
-## Azure landing zone
+## Azure hosting
 
-The [Azure landing-zone registry](https://github.com/erritum-poc-ai/landing-zone-azure/blob/main/registry/catalogue.md) lists `stock-compare` as a `dev` candidate in `australiaeast`. The [app marker](./.landing-zone.json) declares that candidate; it is not evidence of approved membership or a deployment. See the [integration assessment](./docs/azure-landing-zone-assessment.md), [offline Terraform starter and bootstrap gates](./infra/dev/README.md), and [pilot tracking issue](https://github.com/erritum-poc-ai/stock-compare/issues/54).
+A `dev` pilot runs on Azure Container Apps in `australiaeast`: the web app is behind Microsoft sign-in for assigned users and passes `/v1/` to a private API. iOS and Android builds cannot reach that API; point them at a locally run one. See [`infra/dev`](./infra/dev/README.md) and the [landing-zone registry](https://github.com/erritum-poc-ai/landing-zone-azure/blob/main/registry/catalogue.md).
 
 ## Licence
 
