@@ -26,6 +26,11 @@ resource "azapi_update_resource" "web_auth" {
           validation = { allowedAudiences = [var.auth_client_id] }
         }
       }
+      # The sign-in layer rejects browser POSTs whose Origin or Referer is not
+      # listed here, including the app's own comparison requests.
+      login = {
+        allowedExternalRedirectUrls = ["https://ca-stock-compare-web-dev-aue.${azurerm_container_app_environment.dev.default_domain}"]
+      }
       httpSettings = { requireHttps = true }
     }
   }
