@@ -1,0 +1,36 @@
+# syntax=docker/dockerfile:1
+
+# Multi-stage build for the static Expo web export served via unprivileged nginx.
+# EXPO_PUBLIC_API_URL is a public origin (never a secret) inlined at build time.
+
+FROM node:26.14.0-bookworm-slim AS build
+WORKDIR /app
+
+ENV EXPO_NO_TELEMETRY=1
+
+RUN npm install --global pnpm@12.29.0
+
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json ./
+COPY apps/client/package.json apps/client/package.json
+COPY packages/core/package.json packages/core/package.json
+
+RUN pnpm install --filter @stock-compare/client... --frozen-lockfile
+
+COPY apps/client/app.json apps/client/tsconfig.json apps/client/
+COPY apps/client/src apps/client/src
+COPY packages/core/src packages/core/src
+
+ARG EXPO_PUBLIC_API_URL=""
+ENV EXPO_PUBLIC_API_URL=$EXPO_PUBLIC_API_URL
+
+RUN pnpm build:web
+
+FROM nginxinc/nginx-unprivileged:1.27-alpine AS runtime
+
+COPY apps/client/nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/apps/client/dist /usr/share/nginx/html
+
+EXPOSE 8080
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
+  CMD ["wget", "-qO-", "http://127.0.0.1:8080/healthz"]
