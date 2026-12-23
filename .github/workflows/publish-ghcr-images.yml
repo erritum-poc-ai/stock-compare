@@ -2,12 +2,6 @@ name: Publish GHCR images (manual)
 
 on:
   workflow_dispatch:
-    inputs:
-      expo_public_api_url:
-        description: Public HTTPS API origin to inline in the Expo web bundle (not a secret)
-        required: false
-        default: ''
-        type: string
 
 permissions:
   contents: read
@@ -32,8 +26,6 @@ jobs:
         run: echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
 
       - name: Build, push, and record immutable digests
-        env:
-          EXPO_PUBLIC_API_URL: ${{ inputs.expo_public_api_url }}
         run: |
           set -euo pipefail
           short_sha="${GITHUB_SHA:0:12}"
@@ -44,11 +36,7 @@ jobs:
           docker push "$api_ref"
           api_digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$api_ref")
 
-          docker build \
-            --file apps/client/Dockerfile \
-            --build-arg "EXPO_PUBLIC_API_URL=${EXPO_PUBLIC_API_URL}" \
-            --tag "$web_ref" \
-            .
+          docker build --file apps/client/Dockerfile --tag "$web_ref" .
           docker push "$web_ref"
           web_digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$web_ref")
 

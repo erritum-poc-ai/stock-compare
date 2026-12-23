@@ -22,13 +22,17 @@ interface Schema<T> {
 
 /**
  * API origin. `EXPO_PUBLIC_API_URL` overrides it (it is a public address, not a
- * credential). The Android emulator reaches the host's loopback at 10.0.2.2.
+ * credential); `same-origin` uses relative URLs for the hosted web app, which
+ * proxies the API. The Android emulator reaches the host's loopback at 10.0.2.2.
  */
 // Expo inlines only literal `process.env.EXPO_PUBLIC_*` property accesses.
 declare const process: { env: { EXPO_PUBLIC_API_URL?: string } };
 const configuredUrl = process.env.EXPO_PUBLIC_API_URL;
 export const apiBaseUrl =
-  configuredUrl ?? (Platform.OS === 'android' ? 'http://10.0.2.2:3000' : 'http://127.0.0.1:3000');
+  configuredUrl === 'same-origin'
+    ? ''
+    : (configuredUrl ??
+      (Platform.OS === 'android' ? 'http://10.0.2.2:3000' : 'http://127.0.0.1:3000'));
 
 export type ApiResult<T> =
   | { ok: true; data: T }

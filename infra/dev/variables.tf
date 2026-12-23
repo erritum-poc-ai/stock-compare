@@ -59,18 +59,6 @@ variable "web_image" {
   }
 }
 
-variable "cors_allowed_origins" {
-  description = "Exact allowed web origin(s) for API CORS (comma-separated). CORS is not authentication."
-  type        = string
-  default     = "http://localhost:8081"
-  nullable    = false
-
-  validation {
-    condition     = length(trimspace(var.cors_allowed_origins)) > 0 && !strcontains(var.cors_allowed_origins, "*")
-    error_message = "cors_allowed_origins must be non-empty and must not contain wildcards."
-  }
-}
-
 variable "key_vault_name" {
   description = "Globally unique RBAC Key Vault name (3-24 chars, alphanumeric and hyphens)."
   type        = string
@@ -83,14 +71,14 @@ variable "key_vault_name" {
   }
 }
 
-variable "api_allowed_cidr" {
-  description = "Only source range allowed to reach the API (owner's public IPv4, /32). Set only in HCP Terraform."
+variable "auth_client_id" {
+  description = "Client ID of the single-tenant Entra app used for web sign-in. Set only in HCP Terraform."
   type        = string
   sensitive   = true
   nullable    = false
 
   validation {
-    condition     = can(cidrhost(var.api_allowed_cidr, 0)) && endswith(var.api_allowed_cidr, "/32")
-    error_message = "api_allowed_cidr must be a single IPv4 address in /32 form."
+    condition     = can(regex("^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$", var.auth_client_id))
+    error_message = "auth_client_id must be an application (client) UUID."
   }
 }

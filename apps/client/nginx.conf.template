@@ -1,3 +1,5 @@
+# The nginx image substitutes ${API_UPSTREAM} at container start; nginx's own
+# $variables are left alone because they are not environment variables.
 server {
   listen 8080;
   server_name _;
@@ -14,6 +16,25 @@ server {
     access_log off;
     default_type application/json;
     return 200 '{"status":"ok"}';
+  }
+
+  # Same-origin API proxy. Sign-in is enforced in front of this container, and
+  # the API itself has no public ingress.
+  location /v1/ {
+    # Another site must not spend the data quota with the viewer's sign-in cookie.
+    if ($http_sec_fetch_site = "cross-site") {
+      return 403;
+    }
+    proxy_pass ${API_UPSTREAM};
+    proxy_http_version 1.1;
+    proxy_set_header Host $proxy_host;
+    proxy_set_header Connection "";
+    proxy_set_header Cookie "";
+    proxy_ssl_server_name on;
+    proxy_ssl_verify on;
+    proxy_ssl_verify_depth 4;
+    proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+    proxy_read_timeout 90s;
   }
 
   location /_expo/ {

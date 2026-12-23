@@ -16,6 +16,12 @@ resource "azurerm_container_app_environment" "dev" {
   log_analytics_workspace_id = var.log_analytics_workspace_id
   tags                       = local.required_tags
 
+  # The plan identity cannot read the central workspace, so the provider cannot
+  # resolve this ID on refresh and would report a change on every plan.
+  lifecycle {
+    ignore_changes = [log_analytics_workspace_id]
+  }
+
   workload_profile {
     name                  = "Consumption"
     workload_profile_type = "Consumption"
@@ -23,12 +29,13 @@ resource "azurerm_container_app_environment" "dev" {
 }
 
 # Stateless API with live Tiingo data. The token stays in Key Vault (never in
-# Terraform state), and ingress is limited to the owner's network.
+# Terraform state), and the API is reachable only inside the environment.
 resource "azurerm_container_app" "api" {
   name                         = "ca-stock-compare-api-dev-aue"
   container_app_environment_id = azurerm_container_app_environment.dev.id
   resource_group_name          = data.azurerm_resource_group.workload.name
   revision_mode                = "Single"
+  workload_profile_name        = "Consumption"
   tags                         = local.required_tags
 
   identity {
@@ -63,11 +70,6 @@ resource "azurerm_container_app" "api" {
       }
 
       env {
-        name  = "CORS_ALLOWED_ORIGINS"
-        value = var.cors_allowed_origins
-      }
-
-      env {
         name        = "TIINGO_API_TOKEN"
         secret_name = "tiingo-api-token"
       }
@@ -94,15 +96,9 @@ resource "azurerm_container_app" "api" {
 
   ingress {
     allow_insecure_connections = false
-    external_enabled           = true
+    external_enabled           = false
     target_port                = 3000
     transport                  = "auto"
-
-    ip_security_restriction {
-      name             = "owner-only"
-      action           = "Allow"
-      ip_address_range = var.api_allowed_cidr
-    }
 
     traffic_weight {
       latest_revision = true
@@ -111,12 +107,14 @@ resource "azurerm_container_app" "api" {
   }
 }
 
-# Static Expo web export served by unprivileged nginx on port 8080.
+# Static Expo web export served by unprivileged nginx on port 8080, which also
+# proxies /v1/ to the internal API.
 resource "azurerm_container_app" "web" {
   name                         = "ca-stock-compare-web-dev-aue"
   container_app_environment_id = azurerm_container_app_environment.dev.id
   resource_group_name          = data.azurerm_resource_group.workload.name
   revision_mode                = "Single"
+  workload_profile_name        = "Consumption"
   tags                         = local.required_tags
 
   template {
@@ -128,6 +126,11 @@ resource "azurerm_container_app" "web" {
       image  = var.web_image
       cpu    = 0.25
       memory = "0.5Gi"
+
+      env {
+        name  = "API_UPSTREAM"
+        value = "https://${azurerm_container_app.api.name}.internal.${azurerm_container_app_environment.dev.default_domain}"
+      }
 
       liveness_probe {
         transport               = "HTTP"
