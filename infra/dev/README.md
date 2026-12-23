@@ -1,6 +1,6 @@
 # Stock Compare Azure dev pilot
 
-This is a **resource-free** starter based on the [landing-zone scaffolder](https://github.com/erritum-poc-ai/landing-zone-azure/blob/main/docs/self-service-onboarding.md). It fixes the `dev` scope and seven tags from the [accepted pilot plan](https://github.com/erritum-poc-ai/landing-zone-azure/blob/main/docs/stock-compare-dev-pilot.md). It does not create an Azure resource group, identity, workspace, budget, registry, network, or hosted service. Issue [#54](https://github.com/erritum-poc-ai/stock-compare/issues/54) tracks the migration, not approval to provision it.
+This root defines the **health-first Azure Container Apps** deployment for `dev` based on the [landing-zone scaffolder](https://github.com/erritum-poc-ai/landing-zone-azure/blob/main/docs/self-service-onboarding.md) and [accepted pilot plan](https://github.com/erritum-poc-ai/landing-zone-azure/blob/main/docs/stock-compare-dev-pilot.md). It targets a pre-provisioned `rg-stock-compare-dev-aue` resource group in `australiaeast` with the seven ADR-0006 tags, GHCR digest-pinned images, HTTPS-only ingress, `minReplicas = 0` / `maxReplicas = 1`, and **no `TIINGO_API_TOKEN`**. It does not create the resource group, Entra identities, HCP workspace, budget, registry, or custom DNS. Issue [#54](https://github.com/erritum-poc-ai/stock-compare/issues/54) tracks the migration, not approval to apply it.
 
 ## Offline checks
 
@@ -37,6 +37,10 @@ organization:<HCP_ORG>:project:<HCP_PROJECT>:workspace:stock-compare-dev:run_pha
 | Environment | `TFC_AZURE_APPLY_CLIENT_ID` | Apply application client ID |
 | Terraform (sensitive) | `tenant_id` | Approved Entra tenant ID |
 | Terraform (sensitive) | `subscription_id` | Approved Azure subscription ID |
+| Terraform (sensitive) | `log_analytics_workspace_id` | ARM resource ID of `log-lz-pilot-aue` |
+| Terraform | `api_image` | `ghcr.io/erritum-poc-ai/stock-compare-api@sha256:<digest>` |
+| Terraform | `web_image` | `ghcr.io/erritum-poc-ai/stock-compare-web@sha256:<digest>` |
+| Terraform | `cors_allowed_origins` | Exact web origin (defaults to `http://localhost:8081`) |
 
 Do not configure a shared run client or a client secret. Scope these variables to this workspace, not an organization-wide variable set. UUID input validation does not verify that the IDs belong to the approved subscription or tenant.
 

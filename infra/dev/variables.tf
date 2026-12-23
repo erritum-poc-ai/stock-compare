@@ -21,3 +21,52 @@ variable "tenant_id" {
     error_message = "tenant_id must be an Entra tenant UUID."
   }
 }
+
+variable "log_analytics_workspace_id" {
+  description = "ARM resource ID of the central pilot Log Analytics workspace (log-lz-pilot-aue). Set only in the HCP workspace."
+  type        = string
+  sensitive   = true
+  nullable    = false
+
+  validation {
+    condition = can(regex(
+      "^/subscriptions/[0-9a-fA-F-]{36}/resourceGroups/[^/]+/providers/Microsoft\\.OperationalInsights/workspaces/[^/]+$",
+      var.log_analytics_workspace_id
+    ))
+    error_message = "log_analytics_workspace_id must be a valid Log Analytics workspace ARM resource ID."
+  }
+}
+
+variable "api_image" {
+  description = "Immutable GHCR container image reference for the API pinned by SHA-256 digest."
+  type        = string
+  nullable    = false
+
+  validation {
+    condition     = can(regex("^ghcr\\.io/erritum-poc-ai/stock-compare-api@sha256:[0-9a-f]{64}$", var.api_image))
+    error_message = "api_image must be a digest-pinned ghcr.io/erritum-poc-ai/stock-compare-api image (@sha256:<64 hex>)."
+  }
+}
+
+variable "web_image" {
+  description = "Immutable GHCR container image reference for the Expo web export pinned by SHA-256 digest."
+  type        = string
+  nullable    = false
+
+  validation {
+    condition     = can(regex("^ghcr\\.io/erritum-poc-ai/stock-compare-web@sha256:[0-9a-f]{64}$", var.web_image))
+    error_message = "web_image must be a digest-pinned ghcr.io/erritum-poc-ai/stock-compare-web image (@sha256:<64 hex>)."
+  }
+}
+
+variable "cors_allowed_origins" {
+  description = "Exact allowed web origin(s) for API CORS (comma-separated). CORS is not authentication."
+  type        = string
+  default     = "http://localhost:8081"
+  nullable    = false
+
+  validation {
+    condition     = length(trimspace(var.cors_allowed_origins)) > 0 && !strcontains(var.cors_allowed_origins, "*")
+    error_message = "cors_allowed_origins must be non-empty and must not contain wildcards."
+  }
+}
