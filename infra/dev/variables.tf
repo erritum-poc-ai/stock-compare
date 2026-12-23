@@ -70,3 +70,15 @@ variable "cors_allowed_origins" {
     error_message = "cors_allowed_origins must be non-empty and must not contain wildcards."
   }
 }
+
+variable "key_vault_name" {
+  description = "Globally unique RBAC Key Vault name (3-24 chars, alphanumeric and hyphens)."
+  type        = string
+  default     = "kv-stock-cmp-dev-aue"
+  nullable    = false
+
+  validation {
+    condition     = can(regex("^[a-zA-Z][a-zA-Z0-9-]{1,22}[a-zA-Z0-9]$", var.key_vault_name))
+    error_message = "key_vault_name must be 3-24 characters, start with a letter, end with alphanumeric, and contain only letters, digits, or hyphens."
+  }
+}

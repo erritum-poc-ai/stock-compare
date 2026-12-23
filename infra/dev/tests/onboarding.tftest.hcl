@@ -54,6 +54,11 @@ run "dev_pilot_scope_and_constraints" {
     condition     = !anytrue([for e in azurerm_container_app.api.template[0].container[0].env : strcontains(upper(e.name), "TIINGO")])
     error_message = "TIINGO_API_TOKEN must not be configured in the initial health-first deployment."
   }
+
+  assert {
+    condition     = azurerm_key_vault.dev.rbac_authorization_enabled == true && azurerm_key_vault.dev.purge_protection_enabled == true
+    error_message = "Key Vault must use RBAC authorization and purge protection."
+  }
 }
 
 run "reject_placeholder_subscription" {
