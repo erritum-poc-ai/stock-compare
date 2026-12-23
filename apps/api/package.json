@@ -12,7 +12,7 @@
     "stress:web": "node scripts/stress.ts --web"
   },
   "dependencies": {
-    "@hono/node-server": "2.1.12",
+    "@hono/node-server": "2.1.13",
     "@stock-compare/core": "workspace:*",
     "hono": "5.0.3",
     "zod": "4.6.7"
