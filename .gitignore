@@ -16,3 +16,17 @@ expo-env.d.ts
 *.keystore
 *.p12
 *.mobileprovision
+
+# Local Terraform artifacts and private inputs; keep .terraform.lock.hcl tracked.
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+*.tfplan
+*_override.tf
+*_override.tf.json
+override.tf
+override.tf.json
+.terraformrc
+terraform.rc
