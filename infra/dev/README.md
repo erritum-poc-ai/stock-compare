@@ -40,9 +40,14 @@ organization:<HCP_ORG>:project:<HCP_PROJECT>:workspace:stock-compare-dev:run_pha
 | Terraform (sensitive) | `log_analytics_workspace_id` | ARM resource ID of `log-lz-pilot-aue` |
 | Terraform | `api_image` | `ghcr.io/erritum-poc-ai/stock-compare-api@sha256:<digest>` |
 | Terraform | `web_image` | `ghcr.io/erritum-poc-ai/stock-compare-web@sha256:<digest>` |
+| Terraform (sensitive) | `api_allowed_cidr` | Owner's public IPv4 as `/32`; the only source allowed to reach the API |
 | Terraform | `cors_allowed_origins` | Exact web origin (defaults to `http://localhost:8081`) |
 
 Do not configure a shared run client or a client secret. Scope these variables to this workspace, not an organization-wide variable set. UUID input validation does not verify that the IDs belong to the approved subscription or tenant.
+
+## Current state
+
+The API reads `TIINGO_API_TOKEN` from Key Vault through its managed identity and accepts traffic only from `api_allowed_cidr`. If the owner's address changes, update that variable and apply an approved plan. The notes below record the gates used for the first rollout; quota enforcement across restarts, egress restriction and Entra sign-in are still open.
 
 ## Next review: workload and smoke tests
 

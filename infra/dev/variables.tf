@@ -82,3 +82,15 @@ variable "key_vault_name" {
     error_message = "key_vault_name must be 3-24 characters, start with a letter, end with alphanumeric, and contain only letters, digits, or hyphens."
   }
 }
+
+variable "api_allowed_cidr" {
+  description = "Only source range allowed to reach the API (owner's public IPv4, /32). Set only in HCP Terraform."
+  type        = string
+  sensitive   = true
+  nullable    = false
+
+  validation {
+    condition     = can(cidrhost(var.api_allowed_cidr, 0)) && endswith(var.api_allowed_cidr, "/32")
+    error_message = "api_allowed_cidr must be a single IPv4 address in /32 form."
+  }
+}
