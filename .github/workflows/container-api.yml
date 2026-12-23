@@ -1,0 +1,83 @@
+name: API container smoke
+
+on:
+  pull_request:
+    paths:
+      - '.dockerignore'
+      - 'apps/api/Dockerfile'
+      - 'apps/api/package.json'
+      - 'apps/api/src/**'
+      - 'packages/core/package.json'
+      - 'packages/core/src/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.github/workflows/container-api.yml'
+  push:
+    branches: [main]
+    paths:
+      - '.dockerignore'
+      - 'apps/api/Dockerfile'
+      - 'apps/api/package.json'
+      - 'apps/api/src/**'
+      - 'packages/core/package.json'
+      - 'packages/core/src/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.github/workflows/container-api.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Build and smoke-test API image (no live token)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build API container image
+        run: docker build --file apps/api/Dockerfile --tag stock-compare-api:smoke .
+
+      - name: Smoke-test container without TIINGO_API_TOKEN
+        run: |
+          set -euo pipefail
+          container_id=$(docker run --detach --publish 127.0.0.1:3000:3000 stock-compare-api:smoke)
+          trap 'if [ $? -ne 0 ]; then docker logs "$container_id" || true; fi; docker rm --force "$container_id" > /dev/null 2>&1 || true' EXIT
+
+          healthy=false
+          for _ in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:3000/healthz | jq --exit-status '.status == "ok"' > /dev/null; then
+              healthy=true
+              echo "PASS: /healthz"
+              break
+            fi
+            sleep 0.5
+          done
+          if [ "$healthy" != "true" ]; then
+            echo "Timed out waiting for /healthz"
+            exit 1
+          fi
+
+          curl --silent --fail http://127.0.0.1:3000/v1/status | jq --exit-status '.priceProvider.configured == false' > /dev/null
+          echo "PASS: /v1/status reports priceProvider unconfigured"
+
+          curl --silent --fail "http://127.0.0.1:3000/v1/listings?q=nvda" | jq --exit-status '.listings | any(.id == "XNAS:NVDA")' > /dev/null
+          echo "PASS: /v1/listings?q=nvda"
+
+          cmp_status=$(curl --silent --output "$RUNNER_TEMP/cmp.json" --write-out '%{http_code}' \
+            --request POST \
+            --header 'Content-Type: application/json' \
+            --data '{"listingIds":["XNAS:AAPL","XNAS:NVDA"],"from":"2026-12-07","to":"2026-12-11","mode":"common-start","currency":"USD"}' \
+            http://127.0.0.1:3000/v1/comparisons)
+          if [ "$cmp_status" != "503" ]; then
+            echo "Expected 503 from /v1/comparisons, got $cmp_status"
+            cat "$RUNNER_TEMP/cmp.json"
+            exit 1
+          fi
+          jq --exit-status '.code == "provider_not_configured"' "$RUNNER_TEMP/cmp.json" > /dev/null
+          echo "PASS: /v1/comparisons returns 503 provider_not_configured"

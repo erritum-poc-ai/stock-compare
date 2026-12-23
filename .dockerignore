@@ -1,0 +1,25 @@
+# Keep Docker build contexts minimal and free of secrets or local artifacts.
+.git
+.github
+.local
+.expo
+node_modules
+**/node_modules
+dist
+**/dist
+coverage
+**/coverage
+*.tsbuildinfo
+*.log
+.env*
+!.env.example
+*.sqlite*
+*.db*
+*.jks
+*.keystore
+*.p12
+*.mobileprovision
+apps/client
+docs
+infra
+scripts
