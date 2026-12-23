@@ -2,6 +2,7 @@ mock_provider "azurerm" {}
 
 variables {
   # Synthetic IDs and digests used only by the mock provider.
+  api_allowed_cidr           = "192.0.2.1/32"
   subscription_id            = "00000000-0000-0000-0000-000000000001"
   tenant_id                  = "00000000-0000-0000-0000-000000000002"
   log_analytics_workspace_id = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-lz-pilot-mgmt-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-pilot-aue"
@@ -51,8 +52,13 @@ run "dev_pilot_scope_and_constraints" {
   }
 
   assert {
-    condition     = !anytrue([for e in azurerm_container_app.api.template[0].container[0].env : strcontains(upper(e.name), "TIINGO")])
-    error_message = "TIINGO_API_TOKEN must not be configured in the initial health-first deployment."
+    condition     = anytrue([for e in azurerm_container_app.api.template[0].container[0].env : e.name == "TIINGO_API_TOKEN" && e.secret_name == "tiingo-api-token"])
+    error_message = "TIINGO_API_TOKEN must come from the Key Vault secret reference, never a literal value."
+  }
+
+  assert {
+    condition     = length(azurerm_container_app.api.ingress[0].ip_security_restriction) == 1
+    error_message = "The API holds a live data token and must keep its ingress allow rule."
   }
 
   assert {
@@ -109,4 +115,14 @@ run "reject_wildcard_cors" {
   }
 
   expect_failures = [var.cors_allowed_origins]
+}
+
+run "reject_open_api_range" {
+  command = plan
+
+  variables {
+    api_allowed_cidr = "0.0.0.0/0"
+  }
+
+  expect_failures = [var.api_allowed_cidr]
 }

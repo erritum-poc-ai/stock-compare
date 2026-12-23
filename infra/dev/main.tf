@@ -22,8 +22,8 @@ resource "azurerm_container_app_environment" "dev" {
   }
 }
 
-# Health-first stateless API. TIINGO_API_TOKEN is intentionally omitted until
-# the separate live-data gate is approved (Key Vault + Managed Identity).
+# Stateless API with live Tiingo data. The token stays in Key Vault (never in
+# Terraform state), and ingress is limited to the owner's network.
 resource "azurerm_container_app" "api" {
   name                         = "ca-stock-compare-api-dev-aue"
   container_app_environment_id = azurerm_container_app_environment.dev.id
@@ -34,6 +34,12 @@ resource "azurerm_container_app" "api" {
   identity {
     type         = "UserAssigned"
     identity_ids = [azurerm_user_assigned_identity.app.id]
+  }
+
+  secret {
+    name                = "tiingo-api-token"
+    identity            = azurerm_user_assigned_identity.app.id
+    key_vault_secret_id = "${azurerm_key_vault.dev.vault_uri}secrets/TIINGO-API-TOKEN"
   }
 
   template {
@@ -61,6 +67,11 @@ resource "azurerm_container_app" "api" {
         value = var.cors_allowed_origins
       }
 
+      env {
+        name        = "TIINGO_API_TOKEN"
+        secret_name = "tiingo-api-token"
+      }
+
       liveness_probe {
         transport               = "HTTP"
         port                    = 3000
@@ -86,6 +97,12 @@ resource "azurerm_container_app" "api" {
     external_enabled           = true
     target_port                = 3000
     transport                  = "auto"
+
+    ip_security_restriction {
+      name             = "owner-only"
+      action           = "Allow"
+      ip_address_range = var.api_allowed_cidr
+    }
 
     traffic_weight {
       latest_revision = true
