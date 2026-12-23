@@ -1,0 +1,63 @@
+name: Publish GHCR images (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      expo_public_api_url:
+        description: Public HTTPS API origin to inline in the Expo web bundle (not a secret)
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Build and push API and web images to GHCR
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Log in to GHCR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+
+      - name: Build, push, and record immutable digests
+        env:
+          EXPO_PUBLIC_API_URL: ${{ inputs.expo_public_api_url }}
+        run: |
+          set -euo pipefail
+          short_sha="${GITHUB_SHA:0:12}"
+          api_ref="ghcr.io/erritum-poc-ai/stock-compare-api:sha-${short_sha}"
+          web_ref="ghcr.io/erritum-poc-ai/stock-compare-web:sha-${short_sha}"
+
+          docker build --file apps/api/Dockerfile --tag "$api_ref" .
+          docker push "$api_ref"
+          api_digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$api_ref")
+
+          docker build \
+            --file apps/client/Dockerfile \
+            --build-arg "EXPO_PUBLIC_API_URL=${EXPO_PUBLIC_API_URL}" \
+            --tag "$web_ref" \
+            .
+          docker push "$web_ref"
+          web_digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$web_ref")
+
+          {
+            echo "### Published GHCR image digests (\`${short_sha}\`)"
+            echo ""
+            echo "- \`api_image\`: \`${api_digest}\`"
+            echo "- \`web_image\`: \`${web_digest}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          echo "api_image=${api_digest}"
+          echo "web_image=${web_digest}"
