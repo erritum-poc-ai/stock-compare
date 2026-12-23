@@ -19,7 +19,9 @@ coverage
 *.keystore
 *.p12
 *.mobileprovision
-apps/client
+apps/client/android
+apps/client/ios
+apps/client/.expo
 docs
 infra
 scripts
