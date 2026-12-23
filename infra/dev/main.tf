@@ -1,0 +1,146 @@
+data "azurerm_resource_group" "workload" {
+  name = local.resource_group_name
+}
+
+resource "azurerm_user_assigned_identity" "app" {
+  name                = "id-stock-compare-dev-aue"
+  resource_group_name = data.azurerm_resource_group.workload.name
+  location            = local.location
+  tags                = local.required_tags
+}
+
+resource "azurerm_container_app_environment" "dev" {
+  name                       = "cae-stock-compare-dev-aue"
+  resource_group_name        = data.azurerm_resource_group.workload.name
+  location                   = local.location
+  log_analytics_workspace_id = var.log_analytics_workspace_id
+  tags                       = local.required_tags
+
+  workload_profile {
+    name                  = "Consumption"
+    workload_profile_type = "Consumption"
+  }
+}
+
+# Health-first stateless API. TIINGO_API_TOKEN is intentionally omitted until
+# the separate live-data gate is approved (Key Vault + Managed Identity).
+resource "azurerm_container_app" "api" {
+  name                         = "ca-stock-compare-api-dev-aue"
+  container_app_environment_id = azurerm_container_app_environment.dev.id
+  resource_group_name          = data.azurerm_resource_group.workload.name
+  revision_mode                = "Single"
+  tags                         = local.required_tags
+
+  identity {
+    type         = "UserAssigned"
+    identity_ids = [azurerm_user_assigned_identity.app.id]
+  }
+
+  template {
+    min_replicas = 0
+    max_replicas = 1
+
+    container {
+      name   = "api"
+      image  = var.api_image
+      cpu    = 0.25
+      memory = "0.5Gi"
+
+      env {
+        name  = "HOST"
+        value = "0.0.0.0"
+      }
+
+      env {
+        name  = "PORT"
+        value = "3000"
+      }
+
+      env {
+        name  = "CORS_ALLOWED_ORIGINS"
+        value = var.cors_allowed_origins
+      }
+
+      liveness_probe {
+        transport               = "HTTP"
+        port                    = 3000
+        path                    = "/healthz"
+        interval_seconds        = 30
+        timeout                 = 5
+        failure_count_threshold = 3
+      }
+
+      readiness_probe {
+        transport               = "HTTP"
+        port                    = 3000
+        path                    = "/healthz"
+        interval_seconds        = 15
+        timeout                 = 5
+        failure_count_threshold = 3
+      }
+    }
+  }
+
+  ingress {
+    allow_insecure_connections = false
+    external_enabled           = true
+    target_port                = 3000
+    transport                  = "auto"
+
+    traffic_weight {
+      latest_revision = true
+      percentage      = 100
+    }
+  }
+}
+
+# Static Expo web export served by unprivileged nginx on port 8080.
+resource "azurerm_container_app" "web" {
+  name                         = "ca-stock-compare-web-dev-aue"
+  container_app_environment_id = azurerm_container_app_environment.dev.id
+  resource_group_name          = data.azurerm_resource_group.workload.name
+  revision_mode                = "Single"
+  tags                         = local.required_tags
+
+  template {
+    min_replicas = 0
+    max_replicas = 1
+
+    container {
+      name   = "web"
+      image  = var.web_image
+      cpu    = 0.25
+      memory = "0.5Gi"
+
+      liveness_probe {
+        transport               = "HTTP"
+        port                    = 8080
+        path                    = "/healthz"
+        interval_seconds        = 30
+        timeout                 = 5
+        failure_count_threshold = 3
+      }
+
+      readiness_probe {
+        transport               = "HTTP"
+        port                    = 8080
+        path                    = "/healthz"
+        interval_seconds        = 15
+        timeout                 = 5
+        failure_count_threshold = 3
+      }
+    }
+  }
+
+  ingress {
+    allow_insecure_connections = false
+    external_enabled           = true
+    target_port                = 8080
+    transport                  = "auto"
+
+    traffic_weight {
+      latest_revision = true
+      percentage      = 100
+    }
+  }
+}
