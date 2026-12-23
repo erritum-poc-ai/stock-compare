@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # Multi-stage build for the static Expo web export served via unprivileged nginx.
-# EXPO_PUBLIC_API_URL is a public origin (never a secret) inlined at build time.
+# The bundle calls the API on its own origin; nginx proxies /v1/ to API_UPSTREAM.
 
 FROM node:26.14.0-bookworm-slim AS build
 WORKDIR /app
@@ -20,14 +20,15 @@ COPY apps/client/app.json apps/client/tsconfig.json apps/client/
 COPY apps/client/src apps/client/src
 COPY packages/core/src packages/core/src
 
-ARG EXPO_PUBLIC_API_URL=""
-ENV EXPO_PUBLIC_API_URL=$EXPO_PUBLIC_API_URL
+ENV EXPO_PUBLIC_API_URL=same-origin
 
 RUN pnpm build:web
 
-FROM nginxinc/nginx-unprivileged:1.27-alpine AS runtime
+FROM nginxinc/nginx-unprivileged:1.30.6-alpine AS runtime
 
-COPY apps/client/nginx.conf /etc/nginx/conf.d/default.conf
+ENV API_UPSTREAM=http://127.0.0.1:3000
+
+COPY apps/client/nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/apps/client/dist /usr/share/nginx/html
 
 EXPOSE 8080

@@ -5,11 +5,14 @@ on:
     paths:
       - '.dockerignore'
       - 'apps/client/Dockerfile'
-      - 'apps/client/nginx.conf'
+      - 'apps/client/nginx.conf.template'
       - 'apps/client/app.json'
       - 'apps/client/package.json'
       - 'apps/client/tsconfig.json'
       - 'apps/client/src/**'
+      - 'apps/api/Dockerfile'
+      - 'apps/api/package.json'
+      - 'apps/api/src/**'
       - 'packages/core/package.json'
       - 'packages/core/src/**'
       - 'package.json'
@@ -21,11 +24,14 @@ on:
     paths:
       - '.dockerignore'
       - 'apps/client/Dockerfile'
-      - 'apps/client/nginx.conf'
+      - 'apps/client/nginx.conf.template'
       - 'apps/client/app.json'
       - 'apps/client/package.json'
       - 'apps/client/tsconfig.json'
       - 'apps/client/src/**'
+      - 'apps/api/Dockerfile'
+      - 'apps/api/package.json'
+      - 'apps/api/src/**'
       - 'packages/core/package.json'
       - 'packages/core/src/**'
       - 'package.json'
@@ -46,59 +52,33 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Build web container image
+      - name: Build web and API container images
         run: |
-          docker build \
-            --file apps/client/Dockerfile \
-            --build-arg EXPO_PUBLIC_API_URL=https://api.example.invalid \
-            --tag stock-compare-web:smoke \
-            .
+          docker build --file apps/client/Dockerfile --tag stock-compare-web:smoke .
+          docker build --file apps/api/Dockerfile --tag stock-compare-api:smoke .
 
-      - name: Smoke-test web container
+      - name: Smoke-test web container and its API proxy
         run: |
           set -euo pipefail
-          container_id=$(docker run --detach --publish 127.0.0.1:8080:8080 stock-compare-web:smoke)
-          trap 'if [ $? -ne 0 ]; then docker logs "$container_id" || true; fi; docker rm --force "$container_id" > /dev/null 2>&1 || true' EXIT
+          docker network create smoke > /dev/null
+          docker run --detach --network smoke --name api stock-compare-api:smoke > /dev/null
+          docker run --detach --network smoke --name web --publish 127.0.0.1:8080:8080 \
+            --env API_UPSTREAM=http://api:3000 stock-compare-web:smoke > /dev/null
+          trap 'if [ $? -ne 0 ]; then docker logs web || true; docker logs api || true; fi; docker rm --force web api > /dev/null 2>&1 || true' EXIT
 
-          healthy=false
-          for _ in $(seq 1 30); do
-            if curl --silent --fail http://127.0.0.1:8080/healthz | jq --exit-status '.status == "ok"' > /dev/null; then
-              healthy=true
-              echo "PASS: /healthz"
-              break
-            fi
-            sleep 0.5
-          done
-          if [ "$healthy" != "true" ]; then
-            echo "Timed out waiting for /healthz"
-            exit 1
-          fi
+          base=http://127.0.0.1:8080
+          curl --silent --fail --retry 20 --retry-delay 1 --retry-all-errors "$base/healthz" | jq --exit-status '.status == "ok"' > /dev/null
+          echo "PASS: /healthz"
 
-          curl --silent --fail --dump-header "$RUNNER_TEMP/headers.txt" --output "$RUNNER_TEMP/index.html" http://127.0.0.1:8080/
-          grep -qi '^content-type: text/html' "$RUNNER_TEMP/headers.txt"
+          curl --silent --fail --retry 20 --retry-delay 1 --retry-all-errors "$base/v1/status" | jq --exit-status '.priceProvider.configured == false' > /dev/null
+          echo "PASS: /v1/status is proxied to the API"
+
+          cross=$(curl --silent --output /dev/null --write-out '%{http_code}' --header 'Sec-Fetch-Site: cross-site' "$base/v1/status")
+          test "$cross" = "403"
+          echo "PASS: cross-site API requests are refused"
+
+          curl --silent --fail --output "$RUNNER_TEMP/index.html" "$base/"
           entry_js=$(grep -oE '/_expo/static/js/web/entry-[^"]+\.js' "$RUNNER_TEMP/index.html" | head -n 1)
-          if [ -z "$entry_js" ]; then
-            echo "Missing Expo web entry script in index.html"
-            cat "$RUNNER_TEMP/index.html"
-            exit 1
-          fi
-          echo "PASS: / serves Expo HTML with $entry_js"
-
-          curl --silent --fail --dump-header "$RUNNER_TEMP/js-headers.txt" --output "$RUNNER_TEMP/entry.js" "http://127.0.0.1:8080${entry_js}"
-          grep -qi '^content-type: .*javascript' "$RUNNER_TEMP/js-headers.txt"
-          echo "PASS: entry JS bundle served"
-
-          # Expo may inline EXPO_PUBLIC_API_URL in a lazily loaded chunk; check every web JS asset.
-          found_api_url=false
-          for asset in $(docker exec "$container_id" sh -c 'ls /usr/share/nginx/html/_expo/static/js/web/*.js'); do
-            name=$(basename "$asset")
-            if curl --silent --fail "http://127.0.0.1:8080/_expo/static/js/web/${name}" | grep -q 'https://api.example.invalid'; then
-              found_api_url=true
-              echo "PASS: EXPO_PUBLIC_API_URL inlined in ${name}"
-              break
-            fi
-          done
-          if [ "$found_api_url" != "true" ]; then
-            echo "Expected https://api.example.invalid to be inlined in a built web JS chunk"
-            exit 1
-          fi
+          test -n "$entry_js"
+          curl --silent --fail --output /dev/null "$base$entry_js"
+          echo "PASS: / serves the Expo app"

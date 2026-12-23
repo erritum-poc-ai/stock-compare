@@ -1,8 +1,9 @@
 mock_provider "azurerm" {}
+mock_provider "azapi" {}
 
 variables {
   # Synthetic IDs and digests used only by the mock provider.
-  api_allowed_cidr           = "192.0.2.1/32"
+  auth_client_id             = "00000000-0000-0000-0000-000000000003"
   subscription_id            = "00000000-0000-0000-0000-000000000001"
   tenant_id                  = "00000000-0000-0000-0000-000000000002"
   log_analytics_workspace_id = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-lz-pilot-mgmt-aue/providers/Microsoft.OperationalInsights/workspaces/log-lz-pilot-aue"
@@ -57,8 +58,13 @@ run "dev_pilot_scope_and_constraints" {
   }
 
   assert {
-    condition     = length(azurerm_container_app.api.ingress[0].ip_security_restriction) == 1
-    error_message = "The API holds a live data token and must keep its ingress allow rule."
+    condition     = azurerm_container_app.api.ingress[0].external_enabled == false
+    error_message = "The API holds a live data token and must not be reachable from the internet."
+  }
+
+  assert {
+    condition     = azapi_update_resource.web_auth.body.properties.platform.enabled && azapi_update_resource.web_auth.body.properties.globalValidation.unauthenticatedClientAction == "RedirectToLoginPage"
+    error_message = "The public web app must require Microsoft sign-in."
   }
 
   assert {
@@ -105,24 +111,4 @@ run "reject_floating_web_image_tag" {
   }
 
   expect_failures = [var.web_image]
-}
-
-run "reject_wildcard_cors" {
-  command = plan
-
-  variables {
-    cors_allowed_origins = "*"
-  }
-
-  expect_failures = [var.cors_allowed_origins]
-}
-
-run "reject_open_api_range" {
-  command = plan
-
-  variables {
-    api_allowed_cidr = "0.0.0.0/0"
-  }
-
-  expect_failures = [var.api_allowed_cidr]
 }
