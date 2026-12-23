@@ -24,7 +24,11 @@ pnpm dev:api  # keep running in the first terminal
 pnpm web      # run in a second terminal
 ```
 
-See the [user guide](./docs/user-guide.md) for Tiingo setup, mobile testing, and troubleshooting. See [CONTRIBUTING.md](./CONTRIBUTING.md) for checks and native builds, [the master design](./docs/design/00-design-doc.md) for scope, and the [Azure landing-zone integration assessment](./docs/azure-landing-zone-assessment.md) for planned cloud hosting.
+See the [user guide](./docs/user-guide.md) for Tiingo setup, mobile testing, and troubleshooting. See [CONTRIBUTING.md](./CONTRIBUTING.md) for checks and native builds and [the master design](./docs/design/00-design-doc.md) for scope.
+
+## Azure landing zone
+
+The [Azure landing-zone registry](https://github.com/erritum-poc-ai/landing-zone-azure/blob/main/registry/catalogue.md) lists `stock-compare` as a `dev` candidate in `australiaeast`. The [app marker](./.landing-zone.json) declares that candidate; it is not evidence of approved membership or a deployment. See the [integration assessment](./docs/azure-landing-zone-assessment.md), [offline Terraform starter and bootstrap gates](./infra/dev/README.md), and [pilot tracking issue](https://github.com/erritum-poc-ai/stock-compare/issues/54).
 
 ## Licence
 
