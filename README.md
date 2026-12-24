@@ -26,10 +26,6 @@ pnpm web      # run in a second terminal
 
 See the [user guide](./docs/user-guide.md) for Tiingo setup, mobile testing, and troubleshooting. See [CONTRIBUTING.md](./CONTRIBUTING.md) for checks and native builds and [the master design](./docs/design/00-design-doc.md) for scope.
 
-## Azure hosting
-
-A `dev` pilot runs on Azure Container Apps in `australiaeast`: the web app is behind Microsoft sign-in for assigned users and passes `/v1/` to a private API. iOS and Android builds cannot reach that API; point them at a locally run one. See [`infra/dev`](./infra/dev/README.md) and the [landing-zone registry](https://github.com/erritum-poc-ai/landing-zone-azure/blob/main/registry/catalogue.md).
-
 ## Licence
 
 Code: [MIT](./LICENSE). Market data is not covered by this licence and is never committed.
