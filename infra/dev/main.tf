@@ -30,7 +30,7 @@ resource "azurerm_container_app_environment" "dev" {
   location                   = local.location
   logs_destination           = "log-analytics"
   log_analytics_workspace_id = var.log_analytics_workspace_id
-  public_network_access      = "Disabled"
+  public_network_access      = var.public_demo_enabled ? "Enabled" : "Disabled"
   tags                       = local.required_tags
 
   workload_profile {
@@ -124,6 +124,11 @@ resource "azurerm_container_app" "web" {
         value = "https://${azurerm_container_app.api.name}.internal.${azurerm_container_app_environment.dev.default_domain}"
       }
 
+      env {
+        name  = "PUBLIC_PREVIEW"
+        value = "on"
+      }
+
       liveness_probe {
         transport               = "HTTP"
         port                    = 8080
@@ -146,7 +151,7 @@ resource "azurerm_container_app" "web" {
 
   ingress {
     allow_insecure_connections = false
-    external_enabled           = false
+    external_enabled           = var.public_demo_enabled
     target_port                = 8080
     transport                  = "auto"
 

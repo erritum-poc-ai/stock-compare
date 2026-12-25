@@ -63,7 +63,7 @@ jobs:
           docker network create smoke > /dev/null
           docker run --detach --network smoke --name api stock-compare-api:smoke > /dev/null
           docker run --detach --network smoke --name web --publish 127.0.0.1:8080:8080 \
-            --env API_UPSTREAM=http://api:3000 stock-compare-web:smoke > /dev/null
+            --env API_UPSTREAM=http://api:3000 --env PUBLIC_PREVIEW=on stock-compare-web:smoke > /dev/null
           trap 'if [ $? -ne 0 ]; then docker logs web || true; docker logs api || true; fi; docker rm --force web api > /dev/null 2>&1 || true' EXIT
 
           base=http://127.0.0.1:8080
@@ -72,6 +72,19 @@ jobs:
 
           curl --silent --fail --retry 20 --retry-delay 1 --retry-all-errors "$base/v1/status" | jq --exit-status '.priceProvider.configured == false' > /dev/null
           echo "PASS: /v1/status is proxied to the API"
+
+          curl --silent --fail "$base/v1/listings?q=nvda" | jq --exit-status '.listings | any(.id == "XNAS:NVDA")' > /dev/null
+          curl --silent --fail "$base/v1/listings/XNAS%3ANVDA" | jq --exit-status '.listing.id == "XNAS:NVDA"' > /dev/null
+          echo "PASS: catalogue search and lookup work anonymously"
+
+          blocked=$(curl --silent --output /dev/null --write-out '%{http_code}' --request POST \
+            --header 'Content-Type: application/json' --data '{}' "$base/v1/comparisons")
+          test "$blocked" = "403"
+          blocked=$(curl --silent --output /dev/null --write-out '%{http_code}' --request POST "$base/v1/listings")
+          test "$blocked" = "403"
+          blocked=$(curl --silent --output /dev/null --write-out '%{http_code}' "$base/v1/unlisted")
+          test "$blocked" = "403"
+          echo "PASS: comparisons, catalogue writes, and unlisted paths are blocked by the web proxy"
 
           cross=$(curl --silent --output /dev/null --write-out '%{http_code}' --header 'Sec-Fetch-Site: cross-site' "$base/v1/status")
           test "$cross" = "403"
