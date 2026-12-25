@@ -239,7 +239,11 @@ export default function CompareScreen() {
               label={load.state === 'loading' ? 'Comparing…' : 'Compare'}
               variant="primary"
               disabled={!canCompare}
-              onPress={() => void run(selected, from, to, mode, currency)}
+              onPress={() => {
+                void run(selected, from, to, mode, currency).catch(() => {
+                  setLoad({ state: 'failed', message: 'Unable to compare. Please try again.' });
+                });
+              }}
             />
             <BudgetLine budget={budget} listings={selected.length} />
           </View>
@@ -417,6 +421,7 @@ function Results({
   onScale: (s: YScale) => void;
 }) {
   const [rows, setRows] = useState(tablePage);
+  const [linkError, setLinkError] = useState(false);
   const table = useMemo(() => buildTableRows(result.series).reverse(), [result]);
   const symbols = new Map(result.series.map((s) => [s.listing.id, s.listing.symbol]));
 
@@ -547,11 +552,17 @@ function Results({
             key={p.source}
             style={styles.link}
             accessibilityRole="link"
-            onPress={() => void Linking.openURL(p.attribution.url)}
+            onPress={() => {
+              setLinkError(false);
+              void Linking.openURL(p.attribution.url).catch(() => setLinkError(true));
+            }}
           >
             {p.attribution.text}
           </Text>
         ))}
+        {linkError ? (
+          <Notice tone="error">Unable to open the link. Please try again.</Notice>
+        ) : null}
       </View>
     </>
   );
