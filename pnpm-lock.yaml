@@ -215,8 +215,8 @@ importers:
   apps/api:
     dependencies:
       '@hono/node-server':
-        specifier: 2.1.12
-        version: 2.1.12(hono@5.0.3)
+        specifier: 2.1.13
+        version: 2.1.13(hono@5.0.3)
       '@stock-compare/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -1044,8 +1044,8 @@ packages:
     resolution: {integrity: sha512-EbxYllZ7/ozONVZd425cm4XnolfW+AmSFT5aP7Jdno6oc3WrYQcHz2CO20z/2rwWwYgztmV2PXvYH+BQ8YFjqg==}
     hasBin: true
 
-  '@hono/node-server@2.1.12':
-    resolution: {integrity: sha512-OgjlUO5pFUPNRYfymDdtefyUZyzD8cEf5PspbyL/zypoJpQnJVpkllrVA52JUhIM4te4f7atommq9hqij4MqHQ==}
+  '@hono/node-server@2.1.13':
+    resolution: {integrity: sha512-/GunSCimhJKMmv3jREzs5qk1DlWxjETtyxlqsQBSEsG7LUUeVpD2VEwrDsCqU4jdedRodnhJpOHW/64iugnQiw==}
     engines: {node: '>=20'}
     peerDependencies:
       hono: ^4 || ^5.0.0-0
@@ -4622,7 +4622,7 @@ snapshots:
       chalk: 4.1.2
       js-yaml: 4.3.3
 
-  '@hono/node-server@2.1.12(hono@5.0.3)':
+  '@hono/node-server@2.1.13(hono@5.0.3)':
     dependencies:
       hono: 5.0.3
 

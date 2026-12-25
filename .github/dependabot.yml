@@ -33,6 +33,8 @@ updates:
       - dependency-name: react-dom
       - dependency-name: react-native
       - dependency-name: react-native-web
+      # Expo's compatibility check pins SVG; update it with the SDK.
+      - dependency-name: react-native-svg
       - dependency-name: '@react-native/*'
       - dependency-name: '@types/react'
       - dependency-name: expo
