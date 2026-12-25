@@ -51,6 +51,48 @@ describe('needsNativeBuild', () => {
   );
 });
 
+describe('native scope on main', () => {
+  it('skips a web deployment plus its docs and workflows', () => {
+    const web = diff(
+      '.landing-zone.json',
+      '.dockerignore',
+      '.github/workflows/container-web.yml',
+      '.github/workflows/terraform-azure-dev.yml',
+      '.github/workflows/publish-ghcr-images.yml',
+      'apps/client/Dockerfile',
+      'apps/client/nginx.conf.template',
+      'infra/dev/tests/onboarding.tftest.hcl',
+      'README.md',
+    );
+    expect(needsNativeBuild(web, 'main')).toBe(false);
+    expect(needsNativeBuild(web)).toBe(true);
+  });
+
+  it.each([
+    'apps/client/src/CompareScreen.tsx',
+    'apps/client/app.json',
+    'packages/core/src/index.ts',
+    'apps/api/src/app.ts',
+    'pnpm-lock.yaml',
+    '.nvmrc',
+    '.github/workflows/ci.yml',
+    'scripts/ci/native-build-scope.ts',
+    'infra/developer/main.tf',
+    'apps/client/nginx.conf.template.bak',
+    'infra/dev/main.tf ',
+    'infra/dev/strange\nname.tf',
+  ])('builds when a mixed main push includes %s', (file) => {
+    expect(needsNativeBuild(diff('apps/client/nginx.conf.template', file), 'main')).toBe(true);
+  });
+
+  it.each(['', '\0', 'infra/dev/main.tf', 'infra/dev/main.tf\0\0'])(
+    'builds for empty or incomplete input (%j)',
+    (input) => {
+      expect(needsNativeBuild(input, 'main')).toBe(true);
+    },
+  );
+});
+
 describe('changesBuildTooling', () => {
   it.each(['.github/workflows/ci.yml', 'scripts/ci/native-build-scope.ts', '.nvmrc'])(
     'reports %s as a build tooling change',

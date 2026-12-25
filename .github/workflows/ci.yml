@@ -29,14 +29,15 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
     outputs:
       android: ${{ steps.fingerprint.outputs.android || steps.classify.outputs.native }}
       ios: ${{ steps.fingerprint.outputs.ios || steps.classify.outputs.native }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 2
+          # PRs need the two parents; a push can contain several commits.
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -46,28 +47,48 @@ jobs:
       - name: Decide whether native builds are needed
         id: classify
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
-          # Compare the checkout to its first parent, not to a moving PR file list.
-          if [ "$(git rev-parse HEAD)" != "$GITHUB_SHA" ] ||
-             [ "$(git rev-parse --verify 'HEAD^1' 2>/dev/null || true)" != "$BASE_SHA" ] ||
-             [ "$(git rev-parse --verify 'HEAD^2' 2>/dev/null || true)" != "$HEAD_SHA" ] ||
-             [ -z "$BASE_SHA" ] || [ -z "$HEAD_SHA" ]; then
-            echo "Unexpected PR checkout; running full native builds."
-            echo "native=true" >> "$GITHUB_OUTPUT"
+          fallback() {
+            echo "$1; running full native builds."
+            echo 'native=true' >> "$GITHUB_OUTPUT"
             exit 0
+          }
+
+          if [ "$(git rev-parse HEAD)" != "$GITHUB_SHA" ] || ! [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            fallback 'Missing base or unexpected checkout'
           fi
+
+          scope=()
+          case "$GITHUB_EVENT_NAME" in
+            pull_request)
+              # Compare the merge checkout to its verified first parent, not to a moving PR file list.
+              if [ "$(git rev-parse --verify 'HEAD^1' 2>/dev/null || true)" != "$BASE_SHA" ] ||
+                 [ "$(git rev-parse --verify 'HEAD^2' 2>/dev/null || true)" != "$HEAD_SHA" ] ||
+                 [ -z "$HEAD_SHA" ]; then
+                fallback 'Unexpected PR merge parents'
+              fi
+              ;;
+            push)
+              # Compare the entire push, not just HEAD^: a push can contain more than one commit.
+              if [ "$GITHUB_REF" != refs/heads/main ] || ! git merge-base --is-ancestor "$BASE_SHA" HEAD; then
+                fallback 'Could not verify the previous main tip'
+              fi
+              scope=(--main)
+              ;;
+            *) fallback 'Unexpected event' ;;
+          esac
+
           # Disabling rename detection includes both paths. NULs preserve filenames verbatim.
           git diff --name-only --no-renames -z "$BASE_SHA" HEAD -- > "$RUNNER_TEMP/changed-files.bin"
-          node scripts/ci/native-build-scope.ts < "$RUNNER_TEMP/changed-files.bin" >> "$GITHUB_OUTPUT"
-      # D28: past the docs-only and tooling checks, a platform builds only when its Expo native
-      # fingerprint (native dependencies, app config, config plugins, autolinking) differs between
-      # the base and the head. JavaScript and TypeScript changes are covered by Verify and bundle.
+          node scripts/ci/native-build-scope.ts "${scope[@]}" < "$RUNNER_TEMP/changed-files.bin" >> "$GITHUB_OUTPUT"
+      # D28: past the docs-only and tooling checks, a PR platform builds only when its Expo native
+      # fingerprint differs. On main, shared sources still trigger new mobile artifacts (D37).
       - name: Compare Expo native fingerprints
         id: fingerprint
-        if: steps.classify.outputs.native == 'true' && steps.classify.outputs.tooling == 'false'
+        if: github.event_name == 'pull_request' && steps.classify.outputs.native == 'true' && steps.classify.outputs.tooling == 'false'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
@@ -169,10 +190,10 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  # Native jobs are skipped (reported as successful required checks) only when the changes job
-  # explicitly reports that the platform's native build is unaffected: a documentation-only pull
-  # request, or an unchanged Expo native fingerprint (D28). If classification fails or is missing,
-  # they build. Pull requests build Android for arm64-v8a only; main builds all four ABIs.
+  # Native jobs skip only when successful classification reports that the platform is unaffected.
+  # Pull requests use docs/tooling and Expo fingerprint checks (D28); pushes to main skip only
+  # allowlisted web deployment or docs changes (D37). Other events and failures build as before.
+  # Pull requests build Android for arm64-v8a only; full jobs build all four ABIs.
   #
   # Caches hold compiler objects (ccache), Gradle dependencies and React Native prebuilt tarballs,
   # never build outputs. They are written only by main-branch pushes and are read-only elsewhere.
