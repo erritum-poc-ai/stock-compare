@@ -26,6 +26,10 @@ pnpm web      # run in a second terminal
 
 See the [user guide](./docs/user-guide.md) for Tiingo setup, mobile testing, and troubleshooting. See [CONTRIBUTING.md](./CONTRIBUTING.md) for checks and native builds and [the master design](./docs/design/00-design-doc.md) for scope.
 
+## Azure dev
+
+The [Azure dev bootstrap](./infra/dev/README.md) is a proposed health-only deployment in Australia East. It does not expose the app publicly or configure live market data.
+
 ## Licence
 
 Code: [MIT](./LICENSE). Market data is not covered by this licence and is never committed.
