@@ -216,13 +216,13 @@ importers:
     dependencies:
       '@hono/node-server':
         specifier: 2.1.13
-        version: 2.1.13(hono@5.0.3)
+        version: 2.1.13(hono@5.0.5)
       '@stock-compare/core':
         specifier: workspace:*
         version: link:../../packages/core
       hono:
-        specifier: 5.0.3
-        version: 5.0.3
+        specifier: 5.0.5
+        version: 5.0.5
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -2518,8 +2518,8 @@ packages:
   hermes-compiler@260318099.0.5:
     resolution: {integrity: sha512-4Gze+pGTGTUBRmnv6LtdOMo6ZzMMh3hEkvDiWzvuNL5LM0EO5YGhr8xh3fRjFaEqReUwEGjJGcGgEPFe9+E6Gw==}
 
-  hono@5.0.3:
-    resolution: {integrity: sha512-2xMH6gh8+aX9cAOtx+IflNZIwEHP5tvs7ENACWW07kyAIAdSqKl3XkfcTvZLfIgmAuPvhOSVcCW6toMOMpHANw==}
+  hono@5.0.5:
+    resolution: {integrity: sha512-mvf36xYOsOlniL5LK7y1wyFKoF3YjoMDn82/IXNgTsYy9XXkpgr3/sfasrgo+ezNMwFjdS9uTOIjiHvtSztumw==}
     engines: {node: '>=22.12.0'}
 
   hosted-git-info@7.0.2:
@@ -4622,9 +4622,9 @@ snapshots:
       chalk: 4.1.2
       js-yaml: 4.3.3
 
-  '@hono/node-server@2.1.13(hono@5.0.3)':
+  '@hono/node-server@2.1.13(hono@5.0.5)':
     dependencies:
-      hono: 5.0.3
+      hono: 5.0.5
 
   '@isaacs/nonrecursive-glob-match@1.1.0': {}
 
@@ -5969,7 +5969,7 @@ snapshots:
 
   hermes-compiler@260318099.0.5: {}
 
-  hono@5.0.3: {}
+  hono@5.0.5: {}
 
   hosted-git-info@7.0.2:
     dependencies:
