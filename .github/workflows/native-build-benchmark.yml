@@ -1,0 +1,141 @@
+name: One-off native build benchmark
+
+on:
+  push:
+    branches: [bench/native-builds-20261225]
+    paths: ['.github/workflows/native-build-benchmark.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-build-benchmark-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Use the same source as the earlier measured release builds, not a moving main branch.
+  BENCHMARK_SHA: 8bb05e421d45d51cde8841642114e31c17ffa9ca
+  EXPO_NO_TELEMETRY: '1'
+
+jobs:
+  android:
+    name: Android ${{ matrix.abi }} sample ${{ matrix.sample }}
+    if: github.repository == 'erritum-poc-ai/stock-compare'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64, all]
+        sample: [1, 2]
+    env:
+      ABIS: ${{ matrix.abi == 'arm64' && 'arm64-v8a' || 'armeabi-v7a,arm64-v8a,x86,x86_64' }}
+      CCACHE_MAXSIZE: 2G
+      CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
+      CCACHE_COMPILERCHECK: '%compiler% --version'
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.BENCHMARK_SHA }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install ccache
+        run: |
+          if ! command -v ccache > /dev/null; then
+            sudo apt-get update --quiet
+            sudo apt-get install --yes --no-install-recommends ccache
+          fi
+          echo "CCACHE_DIR=$HOME/.ccache" >> "$GITHUB_ENV"
+      - name: Restore identical compiler cache seed
+        id: compiler-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.ccache
+          key: ccache-android-v1-b069d553545ad62b2a13826f8e6feabbea778e00
+      - run: pnpm install --frozen-lockfile
+      - name: Generate Android project
+        run: pnpm --filter @stock-compare/client exec expo prebuild --platform android --no-install
+      - name: Read Gradle dependency cache
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-provider: basic
+          cache-read-only: true
+          add-job-summary: never
+      - name: Time Android release build
+        working-directory: apps/client/android
+        env:
+          SEED_RESTORED: ${{ steps.compiler-cache.outputs.cache-hit }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$BENCHMARK_SHA"
+          printf 'ABIs: %s; exact compiler cache seed restored: %s\n' "$ABIS" "$SEED_RESTORED"
+          uname -m
+          nproc
+          ccache --zero-stats
+          time bash ./gradlew --no-daemon --no-build-cache --profile :app:assembleRelease "-PreactNativeArchitectures=$ABIS"
+          ccache --show-stats --verbose
+      - name: Upload Gradle profile only
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: benchmark-gradle-${{ matrix.abi }}-${{ matrix.sample }}
+          path: apps/client/android/build/reports/profile/*.html
+          if-no-files-found: warn
+          retention-days: 7
+
+  ios:
+    name: iOS ${{ matrix.runner }} sample ${{ matrix.sample }}
+    if: github.repository == 'erritum-poc-ai/stock-compare'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-26]
+        sample: [1, 2]
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.BENCHMARK_SHA }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Record runner and verify common toolchain
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$BENCHMARK_SHA"
+          test "$(uname -m)" = arm64
+          sw_vers
+          sysctl -n hw.ncpu
+          xcodebuild -version | tee "$RUNNER_TEMP/xcode-version.txt"
+          grep -qx 'Build version 17C529' "$RUNNER_TEMP/xcode-version.txt"
+          pod --version
+      - run: pnpm install --frozen-lockfile
+      - name: Generate iOS project and install pods
+        working-directory: apps/client
+        run: |
+          pnpm exec expo prebuild --platform ios --no-install
+          pod install --project-directory=ios
+      - name: Time clean unsigned iOS simulator build
+        working-directory: apps/client/ios
+        run: |
+          set -euo pipefail
+          time xcodebuild -workspace StockCompare.xcworkspace -scheme StockCompare \
+            -configuration Release -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/benchmark-derived-data" CODE_SIGNING_ALLOWED=NO \
+            -showBuildTimingSummary build
