@@ -1,5 +1,13 @@
-# The nginx image substitutes ${API_UPSTREAM} at container start; nginx's own
-# $variables are left alone because they are not environment variables.
+# The image substitutes ${API_UPSTREAM} and ${PUBLIC_PREVIEW}; nginx's own
+# variables remain for request processing. The public preview allows only
+# read-only status and catalogue paths to reach the upstream API.
+map "${PUBLIC_PREVIEW}:$request_method:$uri" $preview_proxy_denied {
+  default 1;
+  ~^off: 0;
+  ~^on:(GET|HEAD):/v1/(status|listings)$ 0;
+  ~^on:(GET|HEAD):/v1/listings/[^/]+$ 0;
+}
+
 server {
   listen 8080;
   server_name _;
@@ -20,10 +28,12 @@ server {
     return 200 '{"status":"ok"}';
   }
 
-  # Same-origin API proxy. Sign-in is enforced in front of this container, and
-  # the API itself has no public ingress.
+  # Same-origin API proxy. The API itself has no public ingress in Azure.
   location /v1/ {
-    # Another site must not spend the data quota with the viewer's sign-in cookie.
+    if ($preview_proxy_denied) {
+      return 403;
+    }
+    # Don't allow another site to use this proxy from a browser.
     if ($http_sec_fetch_site = "cross-site") {
       return 403;
     }

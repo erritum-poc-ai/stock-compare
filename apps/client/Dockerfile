@@ -26,7 +26,8 @@ RUN pnpm build:web
 
 FROM nginxinc/nginx-unprivileged:1.30.6-alpine AS runtime
 
-ENV API_UPSTREAM=http://127.0.0.1:3000
+ENV API_UPSTREAM=http://127.0.0.1:3000 \
+    PUBLIC_PREVIEW=off
 
 COPY apps/client/nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/apps/client/dist /usr/share/nginx/html

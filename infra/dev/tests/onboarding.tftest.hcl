@@ -68,6 +68,35 @@ run "private_dev_foundation" {
   }
 }
 
+run "public_demo_exposes_only_web" {
+  command = plan
+
+  variables {
+    public_demo_enabled = true
+  }
+
+  assert {
+    condition = (
+      azurerm_container_app_environment.dev.public_network_access == "Enabled" &&
+      azurerm_container_app.web.ingress[0].external_enabled &&
+      !azurerm_container_app.web.ingress[0].allow_insecure_connections &&
+      !azurerm_container_app.api.ingress[0].external_enabled &&
+      !azurerm_container_app.api.ingress[0].allow_insecure_connections
+    )
+    error_message = "The opt-in preview may expose only the HTTPS web ingress, not the API."
+  }
+
+  assert {
+    condition = (
+      length(azurerm_container_app.api.secret) == 0 &&
+      length(azurerm_container_app.web.secret) == 0 &&
+      toset([for item in azurerm_container_app.api.template[0].container[0].env : item.name]) == toset(["HOST", "PORT"]) &&
+      anytrue([for item in azurerm_container_app.web.template[0].container[0].env : item.name == "PUBLIC_PREVIEW" && item.value == "on"])
+    )
+    error_message = "The preview must enable the web proxy allowlist and must not load market-data credentials."
+  }
+}
+
 run "reject_unapproved_resource_group_location" {
   command = plan
 

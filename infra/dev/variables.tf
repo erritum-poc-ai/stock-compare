@@ -40,6 +40,13 @@ variable "log_analytics_workspace_id" {
   }
 }
 
+variable "public_demo_enabled" {
+  description = "Allow anonymous HTTPS access to the read-only web preview. Enable only after verifying the preview image on internal ingress."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
 variable "api_image" {
   description = "Digest-pinned GHCR image of the Stock Compare API."
   type        = string

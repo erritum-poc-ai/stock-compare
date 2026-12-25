@@ -1,8 +1,6 @@
 # Azure dev re-onboarding
 
-**Status:** Proposed health-only bootstrap. Merging this configuration does not deploy it or reactivate landing-zone membership.
-
-This root describes two scale-to-zero Container Apps in `australiaeast`. Both apps use HTTPS-only internal ingress. The environment blocks public network access. The web container proxies `/v1/` to the API within the environment. This stage creates no Key Vault or runtime identity and uses no Tiingo token. It does not make the app available to web or mobile users.
+This root describes two scale-to-zero Container Apps in `australiaeast`. By default both apps use HTTPS-only internal ingress and the environment blocks public network access. The web container proxies read-only status and catalogue requests to the API within the environment. This root creates no Key Vault or runtime identity and uses no Tiingo token. Merging this configuration does not deploy it.
 
 ## Prepare the first deploy
 
@@ -20,9 +18,16 @@ This root describes two scale-to-zero Container Apps in `australiaeast`. Both ap
 4. Review the saved HCP plan for the exact merged commit. The workload plan should create only the Container Apps environment and the two apps, with no changes to shared services. Apply only after separate owner approval of that plan.
 5. Verify revision readiness, `/healthz` within the environment, the web proxy's `/v1/status` response, rejection of public traffic, and log delivery. Confirm the budget and state backup coverage after the first state version, before advancing the registry. If an apply fails, reconcile the partial resources and state before retrying. Do not destroy a shared landing-zone root.
 
-## Enable owner access and live data later
+## Publish the anonymous web preview
 
-Install and verify assignment-required Entra sign-in before opening web ingress. Keep the API internal. Check that an unauthenticated request cannot reach the API through the web proxy, including comparison requests. Only then attach a Tiingo token from an approved RBAC Key Vault through a managed identity. Do not restore a retired vault or re-enable a former secret as part of this bootstrap. The [market-data licensing limits](../../README.md#data-licensing) still apply: no public or shared access to live data.
+The preview shows the app and bundled listing catalogue without sign-in. It allows only status, listing search, and listing detail reads through the web proxy. Comparisons and all other API paths or write methods are blocked. The API itself remains internal.
+
+1. Publish the reviewed images and update the HCP image digest inputs with `public_demo_enabled` still `false`. Approve that exact private plan separately. From inside the environment, verify that the new web image serves the app, reports no configured provider, allows catalogue reads, and blocks comparison requests at the proxy. Do not enable public ingress against an old web image: it does not enforce the preview allowlist.
+2. Set `public_demo_enabled` to `true` in the HCP workspace and review a new saved plan. Expect the environment to permit public network access and only the web app to enable external HTTPS ingress. Stop on replacement, direct API ingress, runtime secrets, or unrelated changes. Apply only after separate approval.
+3. From outside Azure, verify the default HTTPS web URL, catalogue reads, blocked comparisons, and inaccessible direct API ingress. Check budget alerts and log ingestion. Azure budgets alert; they do not limit public traffic or stop spend.
+4. To close public access, set `public_demo_enabled` back to `false` and review and apply a new plan. Verify the public endpoint no longer serves traffic. Do not roll back to an older web image while public access is on.
+
+Do not attach a Tiingo token to this preview. Any future live-data deployment requires a separate reviewed design and compliance with the [market-data licensing limits](../../README.md#data-licensing).
 
 ## Run offline checks
 
