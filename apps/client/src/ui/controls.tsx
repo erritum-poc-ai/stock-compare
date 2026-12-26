@@ -1,6 +1,16 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, minTouch, space } from './theme';
+
+const webFocusStyle =
+  Platform.OS === 'web'
+    ? ({
+        outlineWidth: 2,
+        outlineColor: colors.focusRing,
+        outlineStyle: 'solid',
+        outlineOffset: 2,
+      } as const)
+    : undefined;
 
 interface ButtonProps {
   label: string;
@@ -25,11 +35,12 @@ export function Button({
       accessibilityState={{ disabled: Boolean(disabled) }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [
+      style={(state) => [
         styles.button,
         primary ? styles.primary : styles.secondary,
         disabled && styles.disabled,
-        pressed && styles.pressed,
+        state.pressed && styles.pressed,
+        'focused' in state && state.focused ? webFocusStyle : undefined,
       ]}
     >
       <Text style={[styles.buttonText, primary && styles.primaryText]}>{label}</Text>
@@ -42,20 +53,24 @@ interface ChipProps {
   selected: boolean;
   onPress: () => void;
   accessibilityLabel?: string;
+  disabled?: boolean;
 }
 
 /** A toggle in a group; announces its selected state. */
-export function Chip({ label, selected, onPress, accessibilityLabel }: ChipProps) {
+export function Chip({ label, selected, onPress, accessibilityLabel, disabled }: ChipProps) {
   return (
     <Pressable
       accessibilityRole="radio"
       accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ checked: selected, selected }}
+      accessibilityState={{ checked: selected, selected, disabled: Boolean(disabled) }}
+      disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [
+      style={(state) => [
         styles.chip,
         selected && styles.chipSelected,
-        pressed && styles.pressed,
+        disabled && styles.disabled,
+        state.pressed && styles.pressed,
+        'focused' in state && state.focused ? webFocusStyle : undefined,
       ]}
     >
       <Text style={[styles.chipText, selected && styles.primaryText]}>{label}</Text>
@@ -107,7 +122,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   primary: { backgroundColor: colors.accent, borderColor: colors.accent },
-  secondary: { backgroundColor: colors.surface, borderColor: colors.border },
+  secondary: { backgroundColor: colors.surface, borderColor: colors.controlBorder },
   disabled: { opacity: 0.5 },
   pressed: { opacity: 0.8 },
   buttonText: { color: colors.text, fontSize: 16, fontWeight: '600' },
@@ -118,7 +133,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
     borderRadius: 24,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.controlBorder,
     backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',

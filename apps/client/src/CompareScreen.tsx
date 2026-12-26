@@ -22,12 +22,13 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { type ApiResult, compare, getListing, getStatus, searchListings } from './api';
-import type { YScale } from './lib/chart-geometry';
+import { commonOverlapStart, type YScale } from './lib/chart-geometry';
 import {
   formatDate,
   formatIndex,
   formatMonth,
   formatPercent,
+  maxRangeStart,
   presetStart,
   type RangePreset,
   rangePresets,
@@ -133,6 +134,16 @@ export default function CompareScreen() {
       }
       if (result.ok) {
         setBudget(result.data.budget);
+        if (m === 'common-overlap') {
+          const detected =
+            commonOverlapStart(result.data.series.map((s) => s.coverage.firstDate)) ??
+            result.data.window?.commonStart;
+          if (detected) {
+            setFrom(detected);
+            setPreset(undefined);
+            router.setParams({ ...toShareParams({ ...request, from: detected }) });
+          }
+        }
         setLoad({ state: 'done', result: result.data });
       } else {
         const error = typeof result.error === 'string' ? undefined : result.error;
@@ -157,8 +168,31 @@ export default function CompareScreen() {
     setFrom(presetStart(p, end));
   };
 
-  const canCompare = selected.length > 0 && load.state !== 'loading' && configured !== false;
+  const isOverlap = mode === 'common-overlap';
   const result = load.state === 'done' ? load.result : undefined;
+  const resultMatchesSelection =
+    result !== undefined &&
+    selected.length > 0 &&
+    result.series.length === selected.length &&
+    selected.every((l) => result.series.some((s) => s.listing.id === l.id));
+  const overlapFrom =
+    resultMatchesSelection && result
+      ? (commonOverlapStart(result.series.map((s) => s.coverage.firstDate)) ??
+        result.window?.commonStart)
+      : undefined;
+  const effectiveFrom = isOverlap ? (overlapFrom ?? maxRangeStart) : from;
+  const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+  const fromValid = isOverlap || datePattern.test(from);
+  const toValid = datePattern.test(to);
+  const dateOrderInvalid = fromValid && toValid && effectiveFrom > to;
+
+  const canCompare =
+    selected.length > 0 &&
+    load.state !== 'loading' &&
+    configured !== false &&
+    fromValid &&
+    toValid &&
+    !dateOrderInvalid;
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -198,17 +232,35 @@ export default function CompareScreen() {
             <SectionTitle>Range and basis</SectionTitle>
             <ChipGroup label="Date range">
               {rangePresets.map((p) => (
-                <Chip key={p} label={p} selected={preset === p} onPress={() => choosePreset(p)} />
+                <Chip
+                  key={p}
+                  label={p}
+                  selected={!isOverlap && preset === p}
+                  disabled={isOverlap}
+                  onPress={() => choosePreset(p)}
+                />
               ))}
             </ChipGroup>
             <View style={styles.row}>
               <DateField
                 label="From"
-                value={from}
+                value={isOverlap ? (overlapFrom ?? '') : from}
+                placeholder={isOverlap ? 'Auto (latest start)' : 'YYYY-MM-DD'}
+                readOnly={isOverlap}
+                helperText={
+                  isOverlap
+                    ? overlapFrom
+                      ? 'Locked to the latest inception date across all selected stocks.'
+                      : 'Set automatically after comparing using the latest start date of all selected stocks.'
+                    : undefined
+                }
                 onChange={(v) => (setFrom(v), setPreset(undefined))}
               />
               <DateField label="To" value={to} onChange={(v) => (setTo(v), setPreset(undefined))} />
             </View>
+            {dateOrderInvalid ? (
+              <Notice tone="error">From date must be on or before To date.</Notice>
+            ) : null}
             <Text style={styles.label}>Start each line</Text>
             <ChipGroup label="Comparison mode">
               <Chip
@@ -240,7 +292,7 @@ export default function CompareScreen() {
               variant="primary"
               disabled={!canCompare}
               onPress={() => {
-                void run(selected, from, to, mode, currency).catch(() => {
+                void run(selected, effectiveFrom, to, mode, currency).catch(() => {
                   setLoad({ state: 'failed', message: 'Unable to compare. Please try again.' });
                 });
               }}
@@ -370,29 +422,47 @@ function DateField({
   label,
   value,
   onChange,
+  readOnly = false,
+  placeholder = 'YYYY-MM-DD',
+  helperText,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
+  readOnly?: boolean;
+  placeholder?: string;
+  helperText?: string;
 }) {
   const [text, setText] = useState(value);
   useEffect(() => setText(value), [value]);
-  const valid = /^\d{4}-\d{2}-\d{2}$/.test(text);
+  const valid = readOnly || /^\d{4}-\d{2}-\d{2}$/.test(text);
   return (
     <View style={styles.dateField}>
-      <Text style={styles.label}>{label}</Text>
+      <Text style={styles.label}>
+        {label}
+        {readOnly ? <Text style={styles.muted}> (auto, locked)</Text> : null}
+      </Text>
       <TextInput
-        accessibilityLabel={`${label} date, year-month-day`}
+        accessibilityLabel={
+          readOnly
+            ? `${label} date, automatically locked to latest common start`
+            : `${label} date, year-month-day`
+        }
+        accessibilityState={{ disabled: readOnly }}
+        editable={!readOnly}
         value={text}
         onChangeText={(t) => {
+          if (readOnly) return;
           setText(t);
           if (/^\d{4}-\d{2}-\d{2}$/.test(t)) onChange(t);
         }}
-        placeholder="YYYY-MM-DD"
+        placeholder={placeholder}
         placeholderTextColor={colors.muted}
-        style={[styles.input, !valid && styles.inputInvalid]}
+        style={[styles.input, readOnly && styles.inputReadOnly, !valid && styles.inputInvalid]}
         maxLength={10}
       />
+      {!valid ? <Text style={styles.errorText}>Use YYYY-MM-DD format.</Text> : null}
+      {helperText ? <Text style={styles.muted}>{helperText}</Text> : null}
     </View>
   );
 }
@@ -649,14 +719,16 @@ const styles = StyleSheet.create({
   input: {
     minHeight: minTouch,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.controlBorder,
     borderRadius: 8,
     paddingHorizontal: space.md,
     fontSize: 16,
     color: colors.text,
     backgroundColor: colors.surface,
   },
-  inputInvalid: { borderColor: colors.danger },
+  inputReadOnly: { backgroundColor: colors.readOnlyBg, color: colors.muted },
+  inputInvalid: { borderColor: colors.danger, borderWidth: 2 },
+  errorText: { color: colors.danger, fontSize: 13, fontWeight: '600' },
   dateField: { flexGrow: 1, minWidth: 140, gap: space.xs },
   match: {
     flexDirection: 'row',
@@ -682,6 +754,6 @@ const styles = StyleSheet.create({
   },
   dateCell: { width: 110 },
   valueCell: { width: 84, textAlign: 'right' },
-  link: { color: colors.accent, fontSize: 14, textDecorationLine: 'underline', minHeight: 24 },
+  link: { color: colors.accent, fontSize: 14, textDecorationLine: 'underline', minHeight: 44 },
   footer: { color: colors.muted, fontSize: 13, textAlign: 'center', paddingBottom: space.xl },
 });

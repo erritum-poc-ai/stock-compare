@@ -167,7 +167,41 @@ export function createScales(
 }
 
 /**
- * SVG path data for one series. A missing session breaks the line (`M` move);
+ * Binary-search the nearest index in an ascending sorted list of epoch-ms
+ * timestamps. Returns -1 when the array is empty.
+ */
+export function nearestDateIndex(times: readonly number[], targetMs: number): number {
+  if (times.length === 0) return -1;
+  let lo = 0;
+  let hi = times.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if ((times[mid] ?? 0) < targetMs) lo = mid + 1;
+    else hi = mid;
+  }
+  if (lo === 0) return 0;
+  const prev = times[lo - 1] ?? 0;
+  const curr = times[lo] ?? 0;
+  return Math.abs(targetMs - prev) <= Math.abs(curr - targetMs) ? lo - 1 : lo;
+}
+
+/**
+ * Greatest (latest) `firstDate` across all series that have coverage, or
+ * `undefined` if any series is missing coverage metadata.
+ */
+export function commonOverlapStart(
+  firstDates: readonly (CivilDate | null | undefined)[],
+): CivilDate | undefined {
+  if (firstDates.length === 0) return undefined;
+  let latest: CivilDate | undefined;
+  for (const d of firstDates) {
+    if (!d) return undefined;
+    if (!latest || d > latest) latest = d;
+  }
+  return latest;
+}
+
+/** SVG path data for one series. A missing session breaks the line (`M` move);
  * `afterCommonEnd` selects the part beyond the comparable window.
  */
 export function linePath(
