@@ -17,12 +17,13 @@ expo-env.d.ts
 *.p12
 *.mobileprovision
 
-# Local Terraform artifacts and private inputs; keep .terraform.lock.hcl tracked.
+# Local Terraform artifacts and private inputs; keep .terraform.lock.hcl and pinned image digests tracked.
 **/.terraform/
 *.tfstate
 *.tfstate.*
 *.tfvars
 *.tfvars.json
+!infra/dev/images.auto.tfvars.json
 *.tfplan
 *_override.tf
 *_override.tf.json

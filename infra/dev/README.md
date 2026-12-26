@@ -27,8 +27,9 @@ Owner-only deployment in `australiaeast` (`rg-stock-compare-dev-aue`) designed f
 | `TFC_AZURE_PROVIDER_AUTH` (env) | `true` |
 | `TFC_AZURE_PLAN_CLIENT_ID`, `TFC_AZURE_APPLY_CLIENT_ID` (env, sensitive) | Pipeline identities |
 | `tenant_id`, `subscription_id`, `log_analytics_workspace_id`, `auth_client_id` (sensitive) | Set privately |
-| `api_image`, `web_image` | `ghcr.io/erritum-poc-ai/stock-compare-*@sha256:<digest>` |
 | `tiingo_secret_enabled` | `false` until Stage 2 secret & role are in place |
+
+Image digests (`api_image`, `web_image`) live in [`images.auto.tfvars.json`](./images.auto.tfvars.json), updated automatically via a reviewable PR from `publish-ghcr-images.yml` whenever app/core code merges to `main`. Keep `api_image` and `web_image` unset as HCP workspace variables so the tracked file stays authoritative (zero HCP API tokens in GitHub Actions).
 
 ## Offline checks
 
