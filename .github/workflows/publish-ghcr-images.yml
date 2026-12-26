@@ -1,8 +1,9 @@
 name: Publish GHCR images
 
-# Automatically builds API/web images on pushes to main and opens a reviewable PR
-# updating infra/dev/images.auto.tfvars.json (Option 1: zero HCP tokens in GitHub).
-# Merging the PR triggers HCP's VCS plan; auto-apply stays off for owner approval.
+# Automatically builds API/web images on pushes to main and pushes the updated
+# digests in infra/dev/images.auto.tfvars.json to chore/update-ghcr-digests
+# with a one-click PR link in the job summary (keeps org PR-creation policy off,
+# zero HCP tokens in GitHub). Merging triggers HCP's VCS plan; auto-apply stays off.
 on:
   push:
     branches: [main]
@@ -118,22 +119,20 @@ jobs:
           echo "changed=${changed}" >> "$GITHUB_OUTPUT"
 
   open-pr:
-    name: Open digest bump PR for HCP Terraform
+    name: Push digest bump branch with one-click PR link
     needs: publish
     if: needs.publish.outputs.changed == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: write
-      pull-requests: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
 
-      - name: Update infra/dev/images.auto.tfvars.json and open PR
+      - name: Update infra/dev/images.auto.tfvars.json and push branch
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           API_IMAGE: ${{ needs.publish.outputs.api_image }}
           WEB_IMAGE: ${{ needs.publish.outputs.web_image }}
         run: |
@@ -161,12 +160,14 @@ jobs:
           git commit -m "chore(infra): bump dev GHCR image digests (${short_sha})"
           git push --force-with-lease origin "$branch"
 
-          body="Updates \`infra/dev/images.auto.tfvars.json\` with the immutable GHCR image digests built from \`${short_sha}\`:\n\n- \`api_image\`: \`${API_IMAGE}\`\n- \`web_image\`: \`${WEB_IMAGE}\`\n\nMerging triggers HCP Terraform's VCS plan for \`stock-compare-dev\`; \`auto-apply\` remains off for manual approval."
-          existing=$(gh pr list --state open --head "$branch" --json number --jq '.[0].number // empty')
-          if [ -n "$existing" ]; then
-            gh pr edit "$existing" --body "$(printf '%b' "$body")"
-          else
-            gh pr create --base main --head "$branch" \
-              --title "chore(infra): bump dev GHCR image digests (${short_sha})" \
-              --body "$(printf '%b' "$body")"
-          fi
+          pr_url="https://github.com/${GITHUB_REPOSITORY}/compare/main...${branch}?expand=1"
+          {
+            echo "### Ready to deploy (\`${short_sha}\`)"
+            echo ""
+            echo "[**Click here to open the digest-bump PR**](${pr_url})"
+            echo ""
+            echo "- \`api_image\`: \`${API_IMAGE}\`"
+            echo "- \`web_image\`: \`${WEB_IMAGE}\`"
+            echo ""
+            echo "Merging triggers HCP Terraform's VCS plan for \`stock-compare-dev\`; \`auto-apply\` remains off."
+          } >> "$GITHUB_STEP_SUMMARY"

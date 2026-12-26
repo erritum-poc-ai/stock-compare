@@ -29,7 +29,7 @@ Owner-only deployment in `australiaeast` (`rg-stock-compare-dev-aue`) designed f
 | `tenant_id`, `subscription_id`, `log_analytics_workspace_id`, `auth_client_id` (sensitive) | Set privately |
 | `tiingo_secret_enabled` | `false` until Stage 2 secret & role are in place |
 
-Image digests (`api_image`, `web_image`) live in [`images.auto.tfvars.json`](./images.auto.tfvars.json), updated automatically via a reviewable PR from `publish-ghcr-images.yml` whenever app/core code merges to `main`. Keep `api_image` and `web_image` unset as HCP workspace variables so the tracked file stays authoritative (zero HCP API tokens in GitHub Actions).
+Image digests (`api_image`, `web_image`) live in [`images.auto.tfvars.json`](./images.auto.tfvars.json). Whenever app/core code merges to `main`, `publish-ghcr-images.yml` builds changed images, pushes the updated digests to `chore/update-ghcr-digests`, and posts a one-click PR link in the job summary (keeps the org's Actions PR-creation ban intact, zero HCP tokens in GitHub). Keep `api_image` and `web_image` unset as HCP workspace variables so the tracked file stays authoritative.
 
 ## Offline checks
 
