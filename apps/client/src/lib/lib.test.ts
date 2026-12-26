@@ -1,7 +1,14 @@
 // Synthetic, hand-written cases for tests only. Not market data.
 import type { ChartPoint, ComparisonSeries } from '@stock-compare/core/comparison-api';
 import { describe, expect, it } from 'vitest';
-import { createScales, downsample, linePath, yAxis } from './chart-geometry.ts';
+import {
+  commonOverlapStart,
+  createScales,
+  downsample,
+  linePath,
+  nearestDateIndex,
+  yAxis,
+} from './chart-geometry.ts';
 import { formatDate, formatPercent, presetStart } from './format.ts';
 import { buildTableRows } from './table.ts';
 import { parseShareState, toShareParams } from './url-state.ts';
@@ -95,6 +102,19 @@ describe('chart geometry', () => {
     expect(kept).toContain(points[500]);
     expect(kept).toContain(points[700]);
     expect(kept).toContain(points[699]);
+  });
+  it('finds the nearest observation index and latest common start date', () => {
+    const times = [100, 200, 400, 800];
+    expect(nearestDateIndex([], 100)).toBe(-1);
+    expect(nearestDateIndex(times, 50)).toBe(0);
+    expect(nearestDateIndex(times, 140)).toBe(0);
+    expect(nearestDateIndex(times, 160)).toBe(1);
+    expect(nearestDateIndex(times, 650)).toBe(3);
+    expect(nearestDateIndex(times, 1000)).toBe(3);
+
+    expect(commonOverlapStart([])).toBeUndefined();
+    expect(commonOverlapStart(['2020-01-02', null])).toBeUndefined();
+    expect(commonOverlapStart(['2015-03-01', '2024-06-15', '2020-01-02'])).toBe('2024-06-15');
   });
 });
 

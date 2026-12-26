@@ -3,6 +3,8 @@ export const colors = {
   background: '#f5f7fa',
   surface: '#ffffff',
   border: '#c9d2dc',
+  controlBorder: '#6e7f90',
+  readOnlyBg: '#eef2f6',
   text: '#172331',
   muted: '#4a5866',
   accent: '#165a51',
@@ -11,6 +13,7 @@ export const colors = {
   warningBg: '#fff4e0',
   warningBorder: '#c77700',
   grid: '#e3e8ee',
+  focusRing: '#0f4c81',
 };
 
 /**
