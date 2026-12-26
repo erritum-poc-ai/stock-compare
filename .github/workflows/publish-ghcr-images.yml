@@ -1,44 +1,110 @@
-name: Publish GHCR images (manual)
+name: Publish GHCR images
 
+# Automatically builds API/web images on pushes to main and opens a reviewable PR
+# updating infra/dev/images.auto.tfvars.json (Option 1: zero HCP tokens in GitHub).
+# Merging the PR triggers HCP's VCS plan; auto-apply stays off for owner approval.
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.dockerignore'
+      - 'apps/api/Dockerfile'
+      - 'apps/api/package.json'
+      - 'apps/api/src/**'
+      - 'apps/client/Dockerfile'
+      - 'apps/client/nginx.conf.template'
+      - 'apps/client/app.json'
+      - 'apps/client/package.json'
+      - 'apps/client/tsconfig.json'
+      - 'apps/client/src/**'
+      - 'packages/core/package.json'
+      - 'packages/core/src/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
+
+concurrency:
+  group: publish-ghcr-images
+  cancel-in-progress: false
 
 jobs:
   publish:
-    name: Build and push API and web images to GHCR
+    name: Build and push changed images to GHCR
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
       contents: read
       packages: write
+    outputs:
+      api_image: ${{ steps.build.outputs.api_image }}
+      web_image: ${{ steps.build.outputs.web_image }}
+      changed: ${{ steps.build.outputs.changed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
+      - name: Determine which images changed
+        id: scope
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || ! [[ "$BEFORE_SHA" =~ ^[0-9a-f]{40}$ ]] || ! git merge-base --is-ancestor "$BEFORE_SHA" HEAD 2>/dev/null; then
+            echo "build_api=true" >> "$GITHUB_OUTPUT"
+            echo "build_web=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(git diff --name-only "$BEFORE_SHA" HEAD --)
+          if echo "$files" | grep -qE '^(\.dockerignore|package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|packages/core/|apps/api/)'; then
+            echo "build_api=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "build_api=false" >> "$GITHUB_OUTPUT"
+          fi
+          if echo "$files" | grep -qE '^(\.dockerignore|package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|packages/core/|apps/client/)'; then
+            echo "build_web=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "build_web=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Log in to GHCR
+        if: steps.scope.outputs.build_api == 'true' || steps.scope.outputs.build_web == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
 
       - name: Build, push, and record immutable digests
+        id: build
+        env:
+          BUILD_API: ${{ steps.scope.outputs.build_api }}
+          BUILD_WEB: ${{ steps.scope.outputs.build_web }}
         run: |
           set -euo pipefail
           short_sha="${GITHUB_SHA:0:12}"
-          api_ref="ghcr.io/erritum-poc-ai/stock-compare-api:sha-${short_sha}"
-          web_ref="ghcr.io/erritum-poc-ai/stock-compare-web:sha-${short_sha}"
+          api_digest=$(jq -r '.api_image' infra/dev/images.auto.tfvars.json)
+          web_digest=$(jq -r '.web_image' infra/dev/images.auto.tfvars.json)
+          changed=false
 
-          docker build --file apps/api/Dockerfile --tag "$api_ref" .
-          docker push "$api_ref"
-          api_digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$api_ref")
+          if [ "$BUILD_API" = "true" ]; then
+            api_ref="ghcr.io/erritum-poc-ai/stock-compare-api:sha-${short_sha}"
+            docker build --file apps/api/Dockerfile --tag "$api_ref" .
+            docker push "$api_ref"
+            api_digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$api_ref")
+            changed=true
+          fi
 
-          docker build --file apps/client/Dockerfile --tag "$web_ref" .
-          docker push "$web_ref"
-          web_digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$web_ref")
+          if [ "$BUILD_WEB" = "true" ]; then
+            web_ref="ghcr.io/erritum-poc-ai/stock-compare-web:sha-${short_sha}"
+            docker build --file apps/client/Dockerfile --tag "$web_ref" .
+            docker push "$web_ref"
+            web_digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$web_ref")
+            changed=true
+          fi
 
           {
             echo "### Published GHCR image digests (\`${short_sha}\`)"
@@ -47,5 +113,60 @@ jobs:
             echo "- \`web_image\`: \`${web_digest}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
-          echo "api_image=${api_digest}"
-          echo "web_image=${web_digest}"
+          echo "api_image=${api_digest}" >> "$GITHUB_OUTPUT"
+          echo "web_image=${web_digest}" >> "$GITHUB_OUTPUT"
+          echo "changed=${changed}" >> "$GITHUB_OUTPUT"
+
+  open-pr:
+    name: Open digest bump PR for HCP Terraform
+    needs: publish
+    if: needs.publish.outputs.changed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+
+      - name: Update infra/dev/images.auto.tfvars.json and open PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          API_IMAGE: ${{ needs.publish.outputs.api_image }}
+          WEB_IMAGE: ${{ needs.publish.outputs.web_image }}
+        run: |
+          set -euo pipefail
+          branch="chore/update-ghcr-digests"
+          short_sha="${GITHUB_SHA:0:12}"
+
+          # Validate digest format before touching Git.
+          [[ "$API_IMAGE" =~ ^ghcr\.io/erritum-poc-ai/stock-compare-api@sha256:[0-9a-f]{64}$ ]]
+          [[ "$WEB_IMAGE" =~ ^ghcr\.io/erritum-poc-ai/stock-compare-web@sha256:[0-9a-f]{64}$ ]]
+
+          jq -n --arg api "$API_IMAGE" --arg web "$WEB_IMAGE" \
+            '{api_image: $api, web_image: $web}' > infra/dev/images.auto.tfvars.json
+
+          if git diff --quiet infra/dev/images.auto.tfvars.json; then
+            echo "Digests already match main; nothing to update."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin "$branch" 2>/dev/null || true
+          git checkout -B "$branch"
+          git add infra/dev/images.auto.tfvars.json
+          git commit -m "chore(infra): bump dev GHCR image digests (${short_sha})"
+          git push --force-with-lease origin "$branch"
+
+          body="Updates \`infra/dev/images.auto.tfvars.json\` with the immutable GHCR image digests built from \`${short_sha}\`:\n\n- \`api_image\`: \`${API_IMAGE}\`\n- \`web_image\`: \`${WEB_IMAGE}\`\n\nMerging triggers HCP Terraform's VCS plan for \`stock-compare-dev\`; \`auto-apply\` remains off for manual approval."
+          existing=$(gh pr list --state open --head "$branch" --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh pr edit "$existing" --body "$(printf '%b' "$body")"
+          else
+            gh pr create --base main --head "$branch" \
+              --title "chore(infra): bump dev GHCR image digests (${short_sha})" \
+              --body "$(printf '%b' "$body")"
+          fi
