@@ -29,6 +29,10 @@ resource "azurerm_user_assigned_identity" "app" {
   resource_group_name = data.azurerm_resource_group.workload.name
   location            = local.location
   tags                = local.required_tags
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "azurerm_container_app_environment" "dev" {
@@ -43,6 +47,10 @@ resource "azurerm_container_app_environment" "dev" {
   workload_profile {
     name                  = "Consumption"
     workload_profile_type = "Consumption"
+  }
+
+  lifecycle {
+    prevent_destroy = true
   }
 }
 
@@ -129,6 +137,10 @@ resource "azurerm_container_app" "api" {
       percentage      = 100
     }
   }
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 # Static Expo web export served by unprivileged nginx on port 8080 behind
@@ -192,5 +204,9 @@ resource "azurerm_container_app" "web" {
       latest_revision = true
       percentage      = 100
     }
+  }
+
+  lifecycle {
+    prevent_destroy = true
   }
 }
