@@ -24,13 +24,20 @@ data "azurerm_resource_group" "workload" {
   }
 }
 
+resource "azurerm_user_assigned_identity" "app" {
+  name                = "id-stock-compare-dev-aue"
+  resource_group_name = data.azurerm_resource_group.workload.name
+  location            = local.location
+  tags                = local.required_tags
+}
+
 resource "azurerm_container_app_environment" "dev" {
   name                       = "cae-stock-compare-dev-aue"
   resource_group_name        = data.azurerm_resource_group.workload.name
   location                   = local.location
   logs_destination           = "log-analytics"
   log_analytics_workspace_id = var.log_analytics_workspace_id
-  public_network_access      = var.public_demo_enabled ? "Enabled" : "Disabled"
+  public_network_access      = "Enabled"
   tags                       = local.required_tags
 
   workload_profile {
@@ -39,7 +46,8 @@ resource "azurerm_container_app_environment" "dev" {
   }
 }
 
-# No runtime credentials during bootstrap. Entra sign-in and live data need separate review.
+# Stateless API with optional live Tiingo data. The token stays in Key Vault
+# (never in Terraform state), and the API is reachable only inside the environment.
 resource "azurerm_container_app" "api" {
   name                         = "ca-stock-compare-api-dev-aue"
   container_app_environment_id = azurerm_container_app_environment.dev.id
@@ -47,6 +55,20 @@ resource "azurerm_container_app" "api" {
   revision_mode                = "Single"
   workload_profile_name        = "Consumption"
   tags                         = local.required_tags
+
+  identity {
+    type         = "UserAssigned"
+    identity_ids = [azurerm_user_assigned_identity.app.id]
+  }
+
+  dynamic "secret" {
+    for_each = var.tiingo_secret_enabled ? [1] : []
+    content {
+      name                = "tiingo-api-token"
+      identity            = azurerm_user_assigned_identity.app.id
+      key_vault_secret_id = "${azurerm_key_vault.dev.vault_uri}secrets/TIINGO-API-TOKEN"
+    }
+  }
 
   template {
     min_replicas = 0
@@ -66,6 +88,14 @@ resource "azurerm_container_app" "api" {
       env {
         name  = "PORT"
         value = "3000"
+      }
+
+      dynamic "env" {
+        for_each = var.tiingo_secret_enabled ? [1] : []
+        content {
+          name        = "TIINGO_API_TOKEN"
+          secret_name = "tiingo-api-token"
+        }
       }
 
       liveness_probe {
@@ -101,6 +131,9 @@ resource "azurerm_container_app" "api" {
   }
 }
 
+# Static Expo web export served by unprivileged nginx on port 8080 behind
+# Microsoft Entra ID sign-in. PUBLIC_PREVIEW=off allows /v1/comparisons once
+# authenticated by Entra Easy Auth.
 resource "azurerm_container_app" "web" {
   name                         = "ca-stock-compare-web-dev-aue"
   container_app_environment_id = azurerm_container_app_environment.dev.id
@@ -126,7 +159,7 @@ resource "azurerm_container_app" "web" {
 
       env {
         name  = "PUBLIC_PREVIEW"
-        value = "on"
+        value = "off"
       }
 
       liveness_probe {
@@ -151,7 +184,7 @@ resource "azurerm_container_app" "web" {
 
   ingress {
     allow_insecure_connections = false
-    external_enabled           = var.public_demo_enabled
+    external_enabled           = true
     target_port                = 8080
     transport                  = "auto"
 

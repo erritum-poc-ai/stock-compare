@@ -28,7 +28,7 @@ See the [user guide](./docs/user-guide.md) for Tiingo setup, mobile testing, and
 
 ## Azure dev
 
-The [Azure dev deployment](./infra/dev/README.md) in Australia East supports an opt-in anonymous web preview for browsing the bundled catalogue. Public ingress is off by default. The preview does not offer live market data or comparisons.
+The [Azure dev deployment](./infra/dev/README.md) in Australia East keeps the app private behind **Microsoft Entra ID sign-in** (owner-only) so the free Tiingo Starter plan can be used for live comparisons. The API has no public ingress.
 
 ## Licence
 
