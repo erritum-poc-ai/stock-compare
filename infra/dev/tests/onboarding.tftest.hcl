@@ -6,8 +6,11 @@ mock_provider "azurerm" {
   }
 }
 
+mock_provider "azapi" {}
+
 variables {
   # Synthetic IDs and digests only; these do not refer to deployed resources.
+  auth_client_id             = "00000000-0000-0000-0000-000000000003"
   subscription_id            = "00000000-0000-0000-0000-000000000001"
   tenant_id                  = "00000000-0000-0000-0000-000000000002"
   log_analytics_workspace_id = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-example/providers/Microsoft.OperationalInsights/workspaces/log-lz-pilot-aue"
@@ -15,7 +18,7 @@ variables {
   web_image                  = "ghcr.io/erritum-poc-ai/stock-compare-web@sha256:0000000000000000000000000000000000000000000000000000000000000002"
 }
 
-run "private_dev_foundation" {
+run "private_entra_stage1_without_secret" {
   command = plan
 
   assert {
@@ -30,70 +33,81 @@ run "private_dev_foundation" {
 
   assert {
     condition = (
-      azurerm_container_app_environment.dev.public_network_access == "Disabled" &&
-      alltrue([for app in [azurerm_container_app.api, azurerm_container_app.web] :
-        !app.ingress[0].external_enabled && !app.ingress[0].allow_insecure_connections
-      ])
+      azurerm_container_app.web.ingress[0].external_enabled &&
+      !azurerm_container_app.web.ingress[0].allow_insecure_connections &&
+      !azurerm_container_app.api.ingress[0].external_enabled &&
+      !azurerm_container_app.api.ingress[0].allow_insecure_connections
     )
-    error_message = "The bootstrap must not accept public or plaintext ingress."
+    error_message = "Only the web app may have external HTTPS ingress; the API must remain internal."
+  }
+
+  assert {
+    condition = (
+      azapi_update_resource.web_auth.body.properties.platform.enabled &&
+      azapi_update_resource.web_auth.body.properties.globalValidation.unauthenticatedClientAction == "RedirectToLoginPage" &&
+      azapi_update_resource.web_auth.body.properties.httpSettings.requireHttps
+    )
+    error_message = "The web app must require Microsoft Entra ID sign-in over HTTPS."
+  }
+
+  assert {
+    condition = (
+      anytrue([for item in azurerm_container_app.web.template[0].container[0].env : item.name == "PUBLIC_PREVIEW" && item.value == "off"]) &&
+      length(azurerm_container_app.api.secret) == 0 &&
+      !anytrue([for item in azurerm_container_app.api.template[0].container[0].env : item.name == "TIINGO_API_TOKEN"])
+    )
+    error_message = "Stage 1 must disable the anonymous proxy allowlist behind Entra auth and omit TIINGO_API_TOKEN until the secret exists."
+  }
+
+  assert {
+    condition = (
+      azurerm_key_vault.dev.rbac_authorization_enabled &&
+      azurerm_key_vault.dev.purge_protection_enabled &&
+      azurerm_key_vault.dev.soft_delete_retention_days == 7
+    )
+    error_message = "Key Vault must use RBAC authorization, purge protection, and 7-day soft delete."
   }
 
   assert {
     condition = alltrue([for app in [azurerm_container_app.api, azurerm_container_app.web] :
       app.workload_profile_name == "Consumption" && app.template[0].min_replicas == 0 && app.template[0].max_replicas == 1
     ])
-    error_message = "Use scale-to-zero Consumption with a one-replica limit for both apps."
+    error_message = "Use scale-to-zero Consumption with a one-replica limit for both apps to preserve the in-memory RequestBudget constraint."
   }
 
   assert {
-    condition = (
-      length(azurerm_container_app.api.secret) == 0 &&
-      length(azurerm_container_app.web.secret) == 0 &&
-      toset([for item in azurerm_container_app.api.template[0].container[0].env : item.name]) == toset(["HOST", "PORT"])
-    )
-    error_message = "The health-only bootstrap must not configure a Tiingo token or any app secret."
-  }
-
-  assert {
-    condition = alltrue([for tags in [azurerm_container_app_environment.dev.tags, azurerm_container_app.api.tags, azurerm_container_app.web.tags] : tags == tomap({
-      owner               = "@erritum-poc-ai/platform"
-      environment         = "dev"
-      cost-centre         = "cc-stock-compare"
-      data-classification = "public"
-      org                 = "erritum-poc-ai"
-      repo                = "stock-compare"
-      managed-by          = "terraform"
+    condition = alltrue([for tags in [
+      azurerm_container_app_environment.dev.tags,
+      azurerm_container_app.api.tags,
+      azurerm_container_app.web.tags,
+      azurerm_key_vault.dev.tags,
+      azurerm_user_assigned_identity.app.tags
+      ] : tags == tomap({
+        owner               = "@erritum-poc-ai/platform"
+        environment         = "dev"
+        cost-centre         = "cc-stock-compare"
+        data-classification = "public"
+        org                 = "erritum-poc-ai"
+        repo                = "stock-compare"
+        managed-by          = "terraform"
     })])
     error_message = "All workload resources must carry the seven landing-zone tags."
   }
 }
 
-run "public_demo_exposes_only_web" {
+run "stage2_wires_key_vault_secret_ref" {
   command = plan
 
   variables {
-    public_demo_enabled = true
+    tiingo_secret_enabled = true
   }
 
   assert {
     condition = (
-      azurerm_container_app_environment.dev.public_network_access == "Enabled" &&
-      azurerm_container_app.web.ingress[0].external_enabled &&
-      !azurerm_container_app.web.ingress[0].allow_insecure_connections &&
-      !azurerm_container_app.api.ingress[0].external_enabled &&
-      !azurerm_container_app.api.ingress[0].allow_insecure_connections
+      length(azurerm_container_app.api.secret) == 1 &&
+      anytrue([for item in azurerm_container_app.api.template[0].container[0].env : item.name == "TIINGO_API_TOKEN" && item.secret_name == "tiingo-api-token"])
     )
-    error_message = "The opt-in preview may expose only the HTTPS web ingress, not the API."
-  }
-
-  assert {
-    condition = (
-      length(azurerm_container_app.api.secret) == 0 &&
-      length(azurerm_container_app.web.secret) == 0 &&
-      toset([for item in azurerm_container_app.api.template[0].container[0].env : item.name]) == toset(["HOST", "PORT"]) &&
-      anytrue([for item in azurerm_container_app.web.template[0].container[0].env : item.name == "PUBLIC_PREVIEW" && item.value == "on"])
-    )
-    error_message = "The preview must enable the web proxy allowlist and must not load market-data credentials."
+    error_message = "Stage 2 must inject TIINGO_API_TOKEN from the Key Vault secret reference, never a literal value."
   }
 }
 
@@ -126,6 +140,16 @@ run "reject_placeholder_tenant" {
   }
 
   expect_failures = [var.tenant_id]
+}
+
+run "reject_placeholder_auth_client_id" {
+  command = plan
+
+  variables {
+    auth_client_id = "REPLACE_ME_AUTH_CLIENT_ID"
+  }
+
+  expect_failures = [var.auth_client_id]
 }
 
 run "reject_floating_api_image_tag" {
