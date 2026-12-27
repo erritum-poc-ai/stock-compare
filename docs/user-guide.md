@@ -41,8 +41,8 @@ Leave that terminal running. In a second terminal, run `pnpm web` and open `http
 3. Choose how to align the listings:
    - **Common start** (default): starts at the latest first usable date among the selected listings. Lines can continue past the common end, but those points are not included in the metrics.
    - **Common overlap**: only keeps dates within the common window that have usable data for every selected listing. Use this when you want every line measured on the same sessions.
-4. Choose a base currency. **USD (as traded)** uses the U.S. listing's USD prices. Choosing **AUD**, **EUR**, or another currency converts using European Central Bank (ECB) reference rates. This shows how returns look in your selected currency, not the stock's locally listed foreign counterpart. A prior ECB fix may be carried briefly; sessions without a usable rate are left out.
-5. Select **Compare**. The app counts one Tiingo request per listing; ECB requests do not spend that budget. Check the remaining allowance below the button. Changing inputs doesn't refresh existing results until you select **Compare** again.
+4. Choose a base currency. **USD (as traded)** uses the U.S. listing's USD prices. For **AUD**, Stock Compare uses Reserve Bank of Australia (RBA) daily USD quotes before 4 January 1999 and European Central Bank (ECB) rates thereafter. Other conversions use ECB rates. This shows how returns look in your selected currency, not the stock's locally listed foreign counterpart. The app can use a previous rate for up to four calendar days. It skips sessions without a usable rate.
+5. Select **Compare**. The app counts one Tiingo request per listing; RBA and ECB requests do not spend that budget. Check the remaining allowance below the button. Changing inputs doesn't refresh existing results until you select **Compare** again.
 
 For a first comparison, try **AAPL + NVDA**, **1Y**, **Common overlap**, and **USD (as traded)**. Then repeat in **AUD** to see how exchange rates affect the comparison.
 
@@ -53,7 +53,7 @@ Switch views without making another market data request. The chart, selected dat
 - **Share price** shows historical closing prices adjusted for splits through the selected end date. Dividends are excluded.
 - **Total return** starts at 0% and includes reinvested dividends. On a log scale, equal distances represent equal growth factors in investment value.
 - **Investment growth** shows what 10,000 in the selected currency invested in each stock would have grown to with dividends reinvested.
-- **Max** requests data from 1 January 1990. The first usable date depends on stock coverage and currency. ECB conversion rates begin on 4 January 1999.
+- **Max** requests data from 1 January 1990. The first usable date depends on stock coverage and currency. RBA history lets AUD and USD start together in 1990 when both listings have data. Other converted currencies start no earlier than 4 January 1999.
 - **Common window:** Read the dates above the chart. This is the shared measurement window, which may be shorter than the dates you requested. In **Common start**, values after the common end are dimmed in the table.
 - **Metrics:** Total return is the cumulative change over the measured window; CAGR is its annualized growth rate. Annualized volatility measures how variable daily returns were. Max drawdown is the largest peak-to-trough decline. Best and worst month show the strongest and weakest measured monthly changes. A dash means the metric could not be calculated.
 - **Values:** The table lists the same values as the chart, newest first. Scroll horizontally if needed and select **Show more** for older dates. A dash means no plotted value; an asterisk follows a missing expected session.

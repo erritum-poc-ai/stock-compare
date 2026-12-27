@@ -49,7 +49,15 @@ export interface EuroReferenceRate {
   unitsPerEuro: number;
 }
 
-/** A conversion rate for one equity session, from a specific ECB fix. */
+/** RBA FXRUSD is quoted in US dollars per Australian dollar. */
+export interface AustralianReferenceRate {
+  date: CivilDate;
+  usdPerAud: number;
+}
+export type ReferenceRate = EuroReferenceRate | AustralianReferenceRate;
+export const firstEcbDate = '1999-01-04';
+
+/** A conversion rate for one equity session, from a specific fix. */
 export interface SessionRate {
   rate: number;
   fixDate: CivilDate;
@@ -60,7 +68,7 @@ export interface SessionRate {
 export const maxCarryDays = 4;
 
 /**
- * Looks up `rate(from → to)` for equity sessions using ECB euro reference rates.
+ * Uses the reciprocal RBA quote for early USD to AUD sessions and ECB cross rates otherwise.
  *
  * `rate = (to per EUR) / (from per EUR)`; EUR legs use 1. A session uses the fix
  * on its date, else the latest fix within the previous {@link maxCarryDays}
@@ -69,10 +77,22 @@ export const maxCarryDays = 4;
 export function createRateLookup(
   from: string,
   to: string,
-  rates: readonly EuroReferenceRate[],
+  rates: readonly ReferenceRate[],
 ): (date: CivilDate) => SessionRate | undefined {
+  const usdPerAud = new Map<CivilDate, number>();
   const byDate = new Map<CivilDate, Map<string, number>>();
   for (const rate of rates) {
+    if ('usdPerAud' in rate) {
+      if (
+        from === 'USD' &&
+        to === 'AUD' &&
+        rate.date < firstEcbDate &&
+        Number.isFinite(rate.usdPerAud) &&
+        rate.usdPerAud > 0
+      )
+        usdPerAud.set(rate.date, rate.usdPerAud);
+      continue;
+    }
     if (!(rate.unitsPerEuro > 0) || !Number.isFinite(rate.unitsPerEuro)) continue;
     let day = byDate.get(rate.date);
     if (!day) {
@@ -88,6 +108,8 @@ export function createRateLookup(
   return (date) => {
     for (let back = 0; back <= maxCarryDays; back += 1) {
       const fixDate = addDays(date, -back);
+      const direct = usdPerAud.get(fixDate);
+      if (direct !== undefined) return { rate: 1 / direct, fixDate, carried: back > 0 };
       const day = byDate.get(fixDate);
       if (!day) continue;
       const fromPerEuro = leg(day, from);

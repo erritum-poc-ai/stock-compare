@@ -243,3 +243,50 @@ describe('GET /v1/status and CORS', () => {
     expect(denied.headers.get('Access-Control-Allow-Origin')).toBeNull();
   });
 });
+
+describe('AUD Max', () => {
+  it('matches USD dates and switches from direct USD per AUD to ECB cross rates', async () => {
+    const dates = ['1990-01-02', '1998-12-31', '1999-01-04', '2026-12-24'];
+    const prices: PriceSource = {
+      adjustedCloses: () =>
+        Promise.resolve(dates.map((date) => ({ date, close: 60, adjClose: 50 }))),
+    };
+    const rates = vi.fn(() =>
+      Promise.resolve(dates.slice(0, 2).map((date) => ({ date, usdPerAud: 0.8 }))),
+    );
+    const fx: FxSource = {
+      euroRates: () =>
+        Promise.resolve(
+          dates.slice(2).flatMap((date) => [
+            { date, currency: 'USD', unitsPerEuro: 1.2 },
+            { date, currency: 'AUD', unitsPerEuro: 1.8 },
+          ]),
+        ),
+    };
+    const app = createApp({ prices, fx, rba: { rates } });
+    const run = async (currency: string, from = '1990-01-01', to = '2026-12-27') =>
+      comparisonResponseSchema.parse(
+        await (
+          await post(app, { listingIds: ['XNAS:AAPL', 'XNAS:MSFT'], currency, from, to })
+        ).json(),
+      );
+    const usd = await run('USD');
+    await run('EUR');
+    await run('AUD', '1999-01-04');
+    expect(rates).not.toHaveBeenCalled();
+    const aud = await run('AUD');
+    expect(aud.window).toEqual(usd.window);
+    expect(aud.window?.commonStart).toBe('1990-01-02');
+    expect(aud.provenance.map((p) => p.source)).toEqual(['tiingo', 'rba', 'ecb']);
+    expect(rates).toHaveBeenCalledTimes(1);
+    for (const s of aud.series) {
+      expect(s.points[0]?.close).toBeCloseTo(75);
+      expect(s.points[2]?.close).toBeCloseTo(90);
+      expect(s.metrics?.totalReturn).toBeCloseTo(0.2);
+    }
+    expect((await run('AUD', '1990-01-01', '1998-12-31')).provenance.map((p) => p.source)).toEqual([
+      'tiingo',
+      'rba',
+    ]);
+  });
+});
