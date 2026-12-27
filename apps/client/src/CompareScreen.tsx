@@ -25,7 +25,6 @@ import { type ApiResult, compare, getListing, getStatus, searchListings } from '
 import { commonOverlapStart, type YScale } from './lib/chart-geometry';
 import {
   formatDate,
-  formatIndex,
   formatMonth,
   formatPercent,
   maxRangeStart,
@@ -34,6 +33,7 @@ import {
   rangePresets,
   today,
 } from './lib/format';
+import { modes, type ChartMode, plotSeries, valueFormatter, principal } from './lib/chart-mode';
 import { buildTableRows, cellReasonLabels } from './lib/table';
 import { parseShareState, toShareParams } from './lib/url-state';
 import { Chart } from './ui/Chart';
@@ -172,6 +172,8 @@ export default function CompareScreen() {
   const result = load.state === 'done' ? load.result : undefined;
   const resultMatchesSelection =
     result !== undefined &&
+    result.request.currency === currency &&
+    result.request.mode === 'common-overlap' &&
     selected.length > 0 &&
     result.series.length === selected.length &&
     selected.every((l) => result.series.some((s) => s.listing.id === l.id));
@@ -180,7 +182,7 @@ export default function CompareScreen() {
       ? (commonOverlapStart(result.series.map((s) => s.coverage.firstDate)) ??
         result.window?.commonStart)
       : undefined;
-  const effectiveFrom = isOverlap ? (overlapFrom ?? maxRangeStart) : from;
+  const effectiveFrom = isOverlap ? maxRangeStart : from;
   const datePattern = /^\d{4}-\d{2}-\d{2}$/;
   const fromValid = isOverlap || datePattern.test(from);
   const toValid = datePattern.test(to);
@@ -250,7 +252,7 @@ export default function CompareScreen() {
                 helperText={
                   isOverlap
                     ? overlapFrom
-                      ? 'Locked to the latest inception date across all selected stocks.'
+                      ? 'Locked to the first date with shared coverage.'
                       : 'Set automatically after comparing using the latest start date of all selected stocks.'
                     : undefined
                 }
@@ -267,7 +269,7 @@ export default function CompareScreen() {
                 label="Common start"
                 selected={mode === 'common-start'}
                 onPress={() => setMode('common-start')}
-                accessibilityLabel="Common start: every line starts at 100 on the first shared date"
+                accessibilityLabel="Common start: compare from the first shared date"
               />
               <Chip
                 label="Common overlap"
@@ -492,19 +494,56 @@ function Results({
 }) {
   const [rows, setRows] = useState(tablePage);
   const [linkError, setLinkError] = useState(false);
-  const table = useMemo(() => buildTableRows(result.series).reverse(), [result]);
+  const [selectedMode, setMode] = useState<ChartMode>('return');
+  const hasPrices = useMemo(
+    () => result.series.every((s) => s.points.every((p) => p.close !== undefined)),
+    [result],
+  );
+  const mode = selectedMode === 'price' && !hasPrices ? 'return' : selectedMode;
+  const series = useMemo(() => plotSeries(result.series, mode), [result, mode]);
+  const formatValue = useMemo(() => valueFormatter(mode, result.basis.currency), [mode, result]);
+  const table = useMemo(() => buildTableRows(series).reverse(), [series]);
   const symbols = new Map(result.series.map((s) => [s.listing.id, s.listing.symbol]));
 
   return (
     <>
       <View style={styles.card}>
-        <SectionTitle>Total return, base 100</SectionTitle>
+        <SectionTitle>{modes[mode]}</SectionTitle>
+        <ChipGroup label="Chart mode">
+          {(Object.keys(modes) as ChartMode[]).map((key) => (
+            <Chip
+              key={key}
+              label={modes[key]}
+              selected={key === mode}
+              disabled={key === 'price' && !hasPrices}
+              onPress={() => setMode(key)}
+            />
+          ))}
+        </ChipGroup>
+        {!hasPrices ? (
+          <Text style={styles.muted}>Closing prices unavailable from this server.</Text>
+        ) : null}
+        <Text style={styles.body}>
+          {mode === 'price'
+            ? 'Closing price per share, adjusted for splits through the end of the selected range. Dividends excluded.'
+            : mode === 'return'
+              ? 'Change since the first plotted date, including reinvested dividends.'
+              : 'Value of ' +
+                formatValue(principal) +
+                ' invested in each stock with dividends reinvested.'}
+        </Text>
         <Text style={styles.muted}>
           {result.basis.label}
           {result.window
             ? ` · Common window ${formatDate(result.window.commonStart)} to ${formatDate(result.window.commonEnd)}`
             : ''}
         </Text>
+        {result.window && result.window.commonStart > result.request.from && (
+          <Text style={styles.muted}>
+            Requested from {formatDate(result.request.from)}. Shared data starts{' '}
+            {formatDate(result.window.commonStart)}.
+          </Text>
+        )}
         {result.warnings.length > 0 ? (
           <Notice>
             {result.warnings.map((w, i) => (
@@ -518,12 +557,21 @@ function Results({
           <Chip label="Linear" selected={scale === 'linear'} onPress={() => onScale('linear')} />
           <Chip label="Log" selected={scale === 'log'} onPress={() => onScale('log')} />
         </ChipGroup>
-        <Chart result={result} width={width} scale={scale} />
+        <Chart
+          result={result}
+          series={series}
+          mode={mode}
+          formatValue={formatValue}
+          width={width}
+          scale={scale}
+        />
       </View>
 
       <View style={styles.card}>
         <SectionTitle>Metrics</SectionTitle>
-        <Text style={styles.muted}>Measured over the common window only.</Text>
+        <Text style={styles.muted}>
+          Based on total returns over the common window in every chart mode.
+        </Text>
         {result.series.map((s, i) => {
           const m = s.metrics;
           return (
@@ -571,7 +619,9 @@ function Results({
       </View>
 
       <View style={styles.card}>
-        <SectionTitle>Values</SectionTitle>
+        <SectionTitle>
+          {modes[mode]} · {result.basis.currency}
+        </SectionTitle>
         <Text style={styles.muted}>Newest first. Same values as the chart.</Text>
         <ScrollView horizontal>
           <View>
@@ -598,7 +648,7 @@ function Results({
                   >
                     {cell.value === null
                       ? '—'
-                      : `${formatIndex(cell.value)}${cell.gapBefore ? ' *' : ''}`}
+                      : `${formatValue(cell.value)}${cell.gapBefore ? ' *' : ''}`}
                   </Text>
                 ))}
               </View>
@@ -753,7 +803,7 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   dateCell: { width: 110 },
-  valueCell: { width: 84, textAlign: 'right' },
+  valueCell: { width: 155, textAlign: 'right' },
   link: { color: colors.accent, fontSize: 14, textDecorationLine: 'underline', minHeight: 44 },
   footer: { color: colors.muted, fontSize: 13, textAlign: 'center', paddingBottom: space.xl },
 });

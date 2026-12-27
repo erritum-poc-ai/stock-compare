@@ -85,6 +85,8 @@ export type SeriesMetricsResponse = z.infer<typeof seriesMetricsSchema>;
 export const chartPointSchema = z.strictObject({
   date: civilDateSchema,
   value: z.number().finite().positive(),
+  // Split-adjusted session close in the selected currency, absent on older servers.
+  close: z.number().finite().positive().optional(),
   gapBefore: z.boolean(),
   afterCommonEnd: z.boolean(),
   fxFixDate: civilDateSchema.optional(),

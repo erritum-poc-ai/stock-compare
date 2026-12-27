@@ -42,8 +42,8 @@ describe('Tiingo adapter', () => {
   it('sends the token in a header, keeps the date and adjClose, and sorts', async () => {
     const fetchImpl = fakeFetch(() =>
       Response.json([
-        { date: '2024-01-03T00:00:00.000Z', close: 2, adjClose: 1.5, volume: 1 },
-        { date: '2024-01-02T00:00:00.000Z', close: 1, adjClose: 1.25, volume: 1 },
+        { date: '2024-01-03T00:00:00.000Z', splitFactor: 1, close: 2, adjClose: 1.5, volume: 1 },
+        { date: '2024-01-02T00:00:00.000Z', splitFactor: 1, close: 1, adjClose: 1.25, volume: 1 },
       ]),
     );
     const rows = await createTiingoSource(token, fetchImpl).adjustedCloses(
@@ -52,8 +52,8 @@ describe('Tiingo adapter', () => {
       '2024-01-31',
     );
     expect(rows).toEqual([
-      { date: '2024-01-02', adjClose: 1.25 },
-      { date: '2024-01-03', adjClose: 1.5 },
+      { date: '2024-01-02', close: 1, adjClose: 1.25 },
+      { date: '2024-01-03', close: 2, adjClose: 1.5 },
     ]);
     const [input, init] = fetchImpl.mock.calls[0] ?? [];
     const url = (input as URL).href;
@@ -64,16 +64,34 @@ describe('Tiingo adapter', () => {
     expect(init).toMatchObject({ redirect: 'error', headers: { Authorization: `Token ${token}` } });
   });
 
+  it('chains forward and reverse splits on earlier closes only and leaves dividend adjustments intact', async () => {
+    const source = createTiingoSource(
+      token,
+      fakeFetch(() =>
+        Response.json([
+          { date: '2024-01-03T00:00:00Z', close: 20, adjClose: 38, splitFactor: 4 },
+          { date: '2024-01-02T00:00:00Z', close: 80, adjClose: 38, splitFactor: 1 },
+          { date: '2024-01-05T00:00:00Z', close: 38, adjClose: 38, splitFactor: 0.5 },
+          { date: '2024-01-04T00:00:00Z', close: 19, adjClose: 38, splitFactor: 1 },
+        ]),
+      ),
+    );
+    const rows = await source.adjustedCloses('abc', '2024-01-02', '2024-01-05');
+    expect(rows.map((r) => r.close)).toEqual([40, 40, 38, 38]);
+    expect(rows.map((r) => r.adjClose)).toEqual([38, 38, 38, 38]);
+  });
+
   it('rejects invalid rows, duplicate dates and error statuses', async () => {
     const source = (body: unknown, status = 200) =>
       createTiingoSource(
         token,
         fakeFetch(() => Response.json(body, { status })),
       ).adjustedCloses('nvda', '2024-01-01', '2024-01-31');
-    await expect(source([{ date: '2024-01-02T00:00:00.000Z', adjClose: -1 }])).rejects.toThrow(
-      UpstreamError,
-    );
-    const day = { date: '2024-01-02T00:00:00.000Z', adjClose: 1 };
+    await expect(
+      source([{ date: '2024-01-02T00:00:00.000Z', splitFactor: 1, close: 1, adjClose: -1 }]),
+    ).rejects.toThrow(UpstreamError);
+    const day = { date: '2024-01-02T00:00:00.000Z', splitFactor: 1, close: 1, adjClose: 1 };
+    await expect(source([{ ...day, splitFactor: 0 }])).rejects.toThrow(UpstreamError);
     await expect(source([day, day])).rejects.toThrow(UpstreamError);
     await expect(source({ detail: 'nope' }, 404)).rejects.toMatchObject({ status: 404 });
     await expect(

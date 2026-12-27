@@ -66,6 +66,23 @@ describe('comparison request schema', () => {
 describe('buildComparison', () => {
   const a = listing('AAA');
   const b = listing('BBB');
+  it('keeps split-adjusted closing prices separate from total returns in USD and EUR', () => {
+    const observations = [
+      { date: '2024-01-02', adjClose: 20, close: 21 },
+      { date: '2024-01-03', adjClose: 20, close: 20 },
+    ];
+    for (const currency of ['USD', 'EUR']) {
+      const s = buildComparison(
+        request({ listingIds: [a.id], currency }),
+        [{ listing: a, observations }],
+        usEquityCalendar,
+        [{ currency: 'USD', date: '2024-01-02', unitsPerEuro: 1.25 }],
+      ).series[0];
+      expect(s?.points.map((p) => p.close)).toEqual(currency === 'USD' ? [21, 20] : [16.8, 16]);
+      expect(s?.points.map((p) => p.value)).toEqual([100, 100]);
+      expect(s?.metrics?.totalReturn).toBe(0);
+    }
+  });
 
   it('indexes each series to 100 at the common start and stops metrics at the common end', () => {
     const result = buildComparison(

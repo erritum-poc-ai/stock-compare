@@ -60,7 +60,12 @@ export async function startFixture({
           const start = from < '1990-01-01' ? '1990-01-01' : from;
           for (let date = start; date <= to && date <= '2026-12-14'; date = addDays(date, 1)) {
             if (usEquityCalendar.isSession(date) ?? isoWeekday(date) <= 5) {
-              rows.push({ date: `${date}T00:00:00Z`, adjClose: 100 + seed + rows.length / 10 });
+              rows.push({
+                date: `${date}T00:00:00Z`,
+                splitFactor: 1,
+                close: 110 + seed + rows.length / 10,
+                adjClose: 100 + seed + rows.length / 10,
+              });
             }
           }
           payload = JSON.stringify(rows);
