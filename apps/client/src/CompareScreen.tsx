@@ -795,7 +795,7 @@ function Results({
                           label={'vs ' + b.listing.symbol + ' (percentage points)'}
                           value={
                             comparable
-                              ? formatPercent(m.totalReturn! - other.totalReturn!).replace(
+                              ? formatPercent(m.totalReturn! - other.totalReturn!).replaceAll(
                                   '%',
                                   ' pp',
                                 )
