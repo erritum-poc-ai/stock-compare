@@ -1,6 +1,6 @@
 # Stock Compare user guide
 
-Stock Compare compares historical total return and risk for U.S.-listed common stocks and American Depositary Receipts (ADRs) in its verified catalogue. It uses daily closing data adjusted for splits and dividends, not live quotes. It is for analysis only: no trades, investment advice, or prediction of future performance. The live-data version is for the owner's personal use, not public distribution.
+Stock Compare compares historical total return and risk for U.S.-listed common stocks and American Depositary Receipts (ADRs) in its verified catalogue. It uses daily closing prices. Return calculations account for splits and dividends. It is for analysis only: no trades, investment advice, or prediction of future performance. The live-data version is for the owner's personal use, not public distribution.
 
 ## 1. Start the app
 
@@ -48,10 +48,15 @@ For a first comparison, try **AAPL + NVDA**, **1Y**, **Common overlap**, and **U
 
 ## 3. Read the results
 
-- **Total return, base 100:** Each line begins at 100 on its first plotted date. A value of 125 means a 25% increase from that starting point, not a $125 share price. **Linear** shows equal index-point changes at equal spacing; **Log** shows equal percentage changes at equal spacing.
+Switch views without making another market data request. The chart, selected date and table use the same view. Metrics always measure total returns.
+
+- **Share price** shows historical closing prices adjusted for splits through the selected end date. Dividends are excluded.
+- **Total return** starts at 0% and includes reinvested dividends. On a log scale, equal distances represent equal growth factors in investment value.
+- **Investment growth** shows what 10,000 in the selected currency invested in each stock would have grown to with dividends reinvested.
+- **Max** requests data from 1 January 1990. The first usable date depends on stock coverage and currency. ECB conversion rates begin on 4 January 1999.
 - **Common window:** Read the dates above the chart. This is the shared measurement window, which may be shorter than the dates you requested. In **Common start**, values after the common end are dimmed in the table.
 - **Metrics:** Total return is the cumulative change over the measured window; CAGR is its annualized growth rate. Annualized volatility measures how variable daily returns were. Max drawdown is the largest peak-to-trough decline. Best and worst month show the strongest and weakest measured monthly changes. A dash means the metric could not be calculated.
-- **Values:** The table lists the same index values as the chart, newest first. Scroll horizontally if needed and select **Show more** for older dates. A dash means no plotted value; an asterisk follows a missing expected session.
+- **Values:** The table lists the same values as the chart, newest first. Scroll horizontally if needed and select **Show more** for older dates. A dash means no plotted value; an asterisk follows a missing expected session.
 - **Warnings:** Read the notes above the chart for missing prices, dropped dates, carried or missing FX fixes, or no common window. The app does not invent missing equity prices. Dates before 2000 are not checked for missing exchange sessions. Converted results are not a measure of your personal return after taxes, ADR fees, or transaction costs.
 
 ## 4. Reopen a comparison on the web

@@ -14,24 +14,29 @@ import {
   yAxis,
   type YScale,
 } from '../lib/chart-geometry';
-import { formatDate, formatIndex, formatPercent } from '../lib/format';
+import { modes, type ChartMode, principal, axisLabel } from '../lib/chart-mode';
+import { formatDate } from '../lib/format';
 import { Button } from './controls';
 import { colors, seriesStyle, space } from './theme';
 
 interface ChartProps {
   result: ComparisonResponse;
+  series: ComparisonResponse['series'];
+  mode: ChartMode;
+  formatValue: (value: number) => string;
   width: number;
   scale: YScale;
 }
 
 /**
- * Base-100 total-return lines with interactive point inspection (hover, touch,
+ * Comparison lines with interactive point inspection (hover, touch,
  * and keyboard stepping). Drawn from the response's renderer-independent
  * points; the table below lists the same values.
  */
-export function Chart({ result, width, scale }: ChartProps) {
+export function Chart({ result, width, scale, series: plotted, mode, formatValue }: ChartProps) {
+  const base = mode === 'price' ? null : mode === 'growth' ? principal : 100;
   const height = Math.round(Math.min(420, Math.max(240, width * 0.55)));
-  const frame: Frame = { width, height, left: 48, right: 12, top: 12, bottom: 28 };
+  const frame: Frame = { width, height, left: 70, right: 12, top: 12, bottom: 28 };
   const plotLeft = frame.left;
   const plotRight = width - frame.right;
   const plotBottom = height - frame.bottom;
@@ -46,7 +51,7 @@ export function Chart({ result, width, scale }: ChartProps) {
 
   const drawing = useMemo(() => {
     const target = Math.max(100, Math.round(width * 1.5));
-    const series = result.series.map((s) => downsample(s.points, target));
+    const series = plotted.map((s) => downsample(s.points, target));
     const all = series.flat();
     if (all.length === 0) return undefined;
     const values = all.map((p) => p.value);
@@ -55,7 +60,7 @@ export function Chart({ result, width, scale }: ChartProps) {
     const maxMs = Math.max(...times);
     const first = all.reduce((a, p) => (p.date < a ? p.date : a), all[0]?.date ?? '');
     const last = all.reduce((a, p) => (p.date > a ? p.date : a), all[0]?.date ?? '');
-    const y = yAxis(Math.min(...values), Math.max(...values), scale);
+    const y = yAxis(Math.min(...values), Math.max(...values), scale, base);
     const scales = createScales(frame, [minMs, maxMs], y.domain, scale);
     return {
       first,
@@ -71,12 +76,12 @@ export function Chart({ result, width, scale }: ChartProps) {
       })),
     };
     // frame is derived from width and height only.
-  }, [result, width, height, scale]);
+  }, [plotted, width, height, scale, base]);
 
   // Sorted observation dates and fast per-series lookups built once per result.
   const lookup = useMemo(() => {
     const dateSet = new Set<CivilDate>();
-    const maps: Map<CivilDate, ChartPoint>[] = result.series.map((s) => {
+    const maps: Map<CivilDate, ChartPoint>[] = plotted.map((s) => {
       const m = new Map<CivilDate, ChartPoint>();
       for (const p of s.points) {
         dateSet.add(p.date);
@@ -87,7 +92,7 @@ export function Chart({ result, width, scale }: ChartProps) {
     const dates = [...dateSet].sort();
     const times = dates.map(dateMs);
     return { dates, times, maps };
-  }, [result]);
+  }, [plotted]);
 
   const selectAtX = useCallback(
     (localX: number) => {
@@ -135,10 +140,10 @@ export function Chart({ result, width, scale }: ChartProps) {
     : [];
 
   const liveAnnouncement = activeDate
-    ? `${formatDate(activeDate)}: ${activeRows
+    ? `${modes[mode]} ${result.basis.currency}, ${formatDate(activeDate)}: ${activeRows
         .map((r) =>
           r.point
-            ? `${r.series.listing.symbol} ${formatIndex(r.point.value)} (${formatPercent(r.point.value / 100 - 1)})`
+            ? `${r.series.listing.symbol} ${formatValue(r.point.value)}`
             : `${r.series.listing.symbol} no observation`,
         )
         .join(', ')}`
@@ -181,7 +186,7 @@ export function Chart({ result, width, scale }: ChartProps) {
       <View
         accessible
         accessibilityRole="image"
-        accessibilityLabel={`Total-return index chart, base 100, ${result.basis.label}, for ${names}, ${formatDate(first)} to ${formatDate(last)}. Hover, touch, or use arrow keys or the step buttons below to inspect values at any date.`}
+        accessibilityLabel={`${modes[mode]} chart, ${result.basis.label}, for ${names}, ${formatDate(first)} to ${formatDate(last)}. Hover, touch, or use arrow keys or the step buttons below to inspect values at any date.`}
         onStartShouldSetResponder={() => true}
         onMoveShouldSetResponder={() => true}
         onResponderGrant={(e) => selectAtX(e.nativeEvent.locationX)}
@@ -192,7 +197,7 @@ export function Chart({ result, width, scale }: ChartProps) {
           <G>
             {y.ticks.map((tick) => {
               const ty = scales.y(tick.value);
-              const isBase = tick.value === 100;
+              const isBase = tick.value === base;
               return (
                 <G key={`y${tick.value}`}>
                   <Line
@@ -211,7 +216,7 @@ export function Chart({ result, width, scale }: ChartProps) {
                     fill={colors.muted}
                     textAnchor="end"
                   >
-                    {tick.label}
+                    {axisLabel(tick.value, mode)}
                   </SvgText>
                 </G>
               );
@@ -330,7 +335,9 @@ export function Chart({ result, width, scale }: ChartProps) {
       >
         {activeDate ? (
           <>
-            <Text style={styles.readoutDate}>{formatDate(activeDate)}</Text>
+            <Text style={styles.readoutDate}>
+              {formatDate(activeDate)} · {modes[mode]} {result.basis.currency}
+            </Text>
             <View style={styles.readoutRows}>
               {activeRows.map((row) => {
                 const style = seriesStyle(row.index);
@@ -349,9 +356,10 @@ export function Chart({ result, width, scale }: ChartProps) {
                     </Svg>
                     <Text style={styles.readoutSymbol}>{row.series.listing.symbol}</Text>
                     <Text style={styles.readoutValue}>
-                      {row.point
-                        ? `${formatIndex(row.point.value)} (${formatPercent(row.point.value / 100 - 1)})`
-                        : '—'}
+                      {row.point ? formatValue(row.point.value) : '—'}
+                      {row.point && mode !== 'price' && row.series.coverage.anchorDate
+                        ? ' from ' + formatDate(row.series.coverage.anchorDate)
+                        : ''}
                     </Text>
                   </View>
                 );
@@ -390,8 +398,8 @@ export function Chart({ result, width, scale }: ChartProps) {
       </View>
       {result.window ? (
         <Text style={styles.caption}>
-          Faded lines continue past the common end ({formatDate(result.window.commonEnd)}). The
-          dashed grey line marks the base of 100.
+          Faded lines continue past the common end ({formatDate(result.window.commonEnd)}).{' '}
+          {base !== null ? 'Starting value: ' + formatValue(base) + '.' : ''}
         </Text>
       ) : null}
     </View>
@@ -413,9 +421,9 @@ const styles = StyleSheet.create({
   },
   readoutDate: { color: colors.text, fontSize: 15, fontWeight: '700' },
   readoutRows: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
-  readoutItem: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  readoutItem: { maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: space.xs },
   readoutSymbol: { color: colors.text, fontSize: 14, fontWeight: '700' },
-  readoutValue: { color: colors.text, fontSize: 14, fontVariant: ['tabular-nums'] },
+  readoutValue: { flexShrink: 1, color: colors.text, fontSize: 14, fontVariant: ['tabular-nums'] },
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendText: { color: colors.text, fontSize: 14 },

@@ -15,6 +15,8 @@ import { computeMetrics } from './metrics.ts';
 export interface AdjustedClose {
   date: CivilDate;
   adjClose: number;
+  /** Closing price adjusted only for splits through the requested end date. */
+  close?: number;
 }
 
 export interface ComparisonInput {
@@ -30,6 +32,7 @@ export type ComparisonResult = Pick<
 interface Converted {
   date: CivilDate;
   value: number;
+  close?: number | undefined;
   fxFixDate?: CivilDate;
 }
 
@@ -87,7 +90,7 @@ function convertSeries(
     .filter((o) => o.date >= request.from && o.date <= request.to)
     .sort((a, b) => (a.date < b.date ? -1 : 1));
   if (request.currency === 'USD') {
-    return inRange.map((o) => ({ date: o.date, value: o.adjClose }));
+    return inRange.map((o) => ({ date: o.date, value: o.adjClose, close: o.close }));
   }
 
   const lookup = createRateLookup(input.listing.quoteCurrency, request.currency, euroRates);
@@ -101,7 +104,12 @@ function convertSeries(
       continue;
     }
     if (rate.carried) carried += 1;
-    result.push({ date: o.date, value: o.adjClose * rate.rate, fxFixDate: rate.fixDate });
+    result.push({
+      date: o.date,
+      value: o.adjClose * rate.rate,
+      close: o.close === undefined ? undefined : o.close * rate.rate,
+      fxFixDate: rate.fixDate,
+    });
   }
   if (carried > 0) warnings.push({ code: 'fx_rate_carried', listingId, count: carried });
   if (missing > 0) warnings.push({ code: 'fx_rate_missing', listingId, count: missing });
@@ -197,6 +205,7 @@ function buildSeries(
     return {
       date: p.date,
       value: (100 * p.value) / anchor.value,
+      ...(p.close === undefined ? {} : { close: p.close }),
       gapBefore,
       afterCommonEnd: p.date > window.commonEnd,
       ...(p.fxFixDate ? { fxFixDate: p.fxFixDate } : {}),

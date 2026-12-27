@@ -65,19 +65,19 @@ function niceStep(rough: number): number {
 }
 
 /**
- * Y-axis domain and ticks. The linear axis always includes 0 and the base 100
- * (product design: zero, the 100 reference and all extrema stay visible). The
- * log axis cannot show 0, so it includes 100 and uses powers of ten.
+ * Y-axis domain and ticks. Prices have no fixed baseline. Return and investment
+ * charts include their starting value on both linear and log scales.
  */
 export function yAxis(
   min: number,
   max: number,
   scale: YScale,
+  base: number | null = 100,
 ): { domain: [number, number]; ticks: Tick[] } {
   const label = (v: number) => (v >= 10_000 ? `${v / 1000}k` : String(Math.round(v * 100) / 100));
   if (scale === 'log') {
-    const low = 10 ** Math.floor(Math.log10(Math.min(min, 100)));
-    const high = 10 ** Math.ceil(Math.log10(Math.max(max, 100)));
+    const low = 10 ** Math.floor(Math.log10(Math.min(min, base ?? min)));
+    const high = Math.max(low * 10, 10 ** Math.ceil(Math.log10(Math.max(max, base ?? max))));
     const ticks: Tick[] = [];
     for (let v = low; v <= high * 1.0001; v *= 10) ticks.push({ value: v, label: label(v) });
     if (high / low <= 100) {
@@ -88,11 +88,15 @@ export function yAxis(
     }
     return { domain: [low, high], ticks };
   }
-  const top = Math.max(max, 100);
+  const top = Math.max(max, base ?? max);
   const step = niceStep(top / 5);
   const high = Math.ceil(top / step) * step;
   const ticks: Tick[] = [];
   for (let v = 0; v <= high + step / 2; v += step) ticks.push({ value: v, label: label(v) });
+  // On multi-decade charts the starting value can be almost on top of zero.
+  if (base !== null && base <= step / 2) {
+    ticks[0] = { value: base, label: label(base) };
+  }
   return { domain: [0, high], ticks };
 }
 

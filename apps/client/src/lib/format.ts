@@ -18,7 +18,7 @@ const monthNames = [
 /** Formats a ratio such as 0.1234 as "+12.3%". */
 export function formatPercent(value: number | null | undefined, signed = true): string {
   if (value === null || value === undefined) return '—';
-  const text = `${(Math.abs(value) * 100).toFixed(1)}%`;
+  const text = `${(Math.abs(value) * 100).toFixed(1).replace(/\B(?=(\d{3})+\.)/g, ',')}%`;
   if (!signed) return text;
   if (Math.abs(value) < 0.0005) return '0.0%';
   return value > 0 ? `+${text}` : `−${text}`;
