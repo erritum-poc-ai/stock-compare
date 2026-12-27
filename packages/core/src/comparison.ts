@@ -266,3 +266,48 @@ function closesMonth(calendar: SessionCalendar, date: CivilDate): boolean {
   const monthEnd = addDays(civilDate(year, month + 1, 1), -1);
   return lastSessionOnOrBefore(calendar, monthEnd) === date;
 }
+
+/** Dates suitable for rebasing every series to a common starting investment. */
+export function sharedSessions(series: readonly ComparisonSeries[]): CivilDate[] {
+  const [first, ...others] = series;
+  if (!first) return [];
+  const sets = others.map(
+    (s) => new Set(s.points.filter((p) => !p.afterCommonEnd).map((p) => p.date)),
+  );
+  return first.points
+    .filter((p) => !p.afterCommonEnd && sets.every((days) => days.has(p.date)))
+    .map((p) => p.date);
+}
+
+/** Reuse converted observations, preserving historical split and currency adjustments. */
+export function focusComparison(
+  source: ComparisonResponse,
+  from: CivilDate,
+  to: CivilDate,
+  calendar: SessionCalendar,
+): ComparisonResponse {
+  const window = { commonStart: from, commonEnd: to };
+  const warnings: ComparisonWarning[] = [];
+  const series = source.series.map((s) => {
+    const points = s.points.filter((p) => p.date >= from && p.date <= to && !p.afterCommonEnd);
+    if (from >= to || points[0]?.date !== from || points.at(-1)?.date !== to)
+      throw new RangeError('Choose two shared trading dates');
+    const carried = points.filter((p) => p.fxFixDate && p.fxFixDate !== p.date).length;
+    if (carried)
+      warnings.push({ code: 'fx_rate_carried', listingId: s.listing.id, count: carried });
+    return buildSeries(s.listing, points, window, undefined, calendar, warnings);
+  });
+  return { ...source, request: { ...source.request, from, to }, series, window, warnings };
+}
+
+/** Additive contributions to holding-period return in the selected currency. */
+export function returnBreakdown(series: ComparisonSeries) {
+  const m = series.metrics;
+  if (!m || m.totalReturn === null) return null;
+  const first = series.points.find((p) => p.date === m.startDate)?.close;
+  const last = series.points.find((p) => p.date === m.endDate)?.close;
+  if (!first || !last) return null;
+  const price = last / first - 1;
+  const dividends = m.totalReturn - price;
+  return { price, dividends: Math.abs(dividends) < 1e-12 ? 0 : dividends, total: m.totalReturn };
+}

@@ -41,19 +41,25 @@ Leave that terminal running. In a second terminal, run `pnpm web` and open `http
 3. Choose how to align the listings:
    - **Common start** (default): starts at the latest first usable date among the selected listings. Lines can continue past the common end, but those points are not included in the metrics.
    - **Common overlap**: only keeps dates within the common window that have usable data for every selected listing. Use this when you want every line measured on the same sessions.
-4. Choose a base currency. **USD (as traded)** uses the U.S. listing's USD prices. For **AUD**, Stock Compare uses Reserve Bank of Australia (RBA) daily USD quotes before 4 January 1999 and European Central Bank (ECB) rates thereafter. Other conversions use ECB rates. This shows how returns look in your selected currency, not the stock's locally listed foreign counterpart. The app can use a previous rate for up to four calendar days. It skips sessions without a usable rate.
+4. Choose a base currency. **USD (as traded)** uses the U.S. listing's USD prices. For **AUD, CAD, CHF, CNY, GBP, HKD, IDR, JPY, KRW, MYR, NZD and SGD**, Stock Compare uses daily Reserve Bank of Australia (RBA) quotes before 4 January 1999 (13 January 2000 for CNY), then European Central Bank (ECB) rates. Other conversions use ECB rates. This shows how returns look in your selected currency, not the stock's locally listed foreign counterpart. The app can use a previous rate for up to four calendar days. It skips sessions without a usable rate.
 5. Select **Compare**. The app counts one Tiingo request per listing; RBA and ECB requests do not spend that budget. Check the remaining allowance below the button. Changing inputs doesn't refresh existing results until you select **Compare** again.
 
 For a first comparison, try **AAPL + NVDA**, **1Y**, **Common overlap**, and **USD (as traded)**. Then repeat in **AUD** to see how exchange rates affect the comparison.
 
+**Benchmark ETFs** lets you include SPY (S&P 500), ONEQ (Nasdaq Composite) or QQQ (Nasdaq-100). These funds track their respective indexes and include fund costs and distributions. Each counts toward the listing limit and uses one price request. Max starts no earlier than the youngest selected listing. Metrics show the difference between cumulative returns in percentage points for matching dates.
+
 ## 3. Read the results
+
+**Zoom in** halves the displayed session count, keeping the latest dates. Move earlier or later in half-window steps, zoom out, or choose **Select dates** to set both boundaries. The app uses shared trading days inside the chosen dates. It recalculates the chart, table, investment and metrics locally. Split adjustments still use the original comparison end. **Reset** restores the original data. The shared URL retains the original comparison.
+
+**Return breakdown** separates price gains on an initial investment of 10,000 from the added value of reinvesting distributions. The dividend effect is the difference between total and price-only gains. It includes subsequent growth on reinvested shares and may include other provider adjustments. It is not a record of cash payments.
 
 Switch views without making another market data request. The chart, selected date and table use the same view. Metrics always measure total returns.
 
 - **Share price** shows historical closing prices adjusted for splits through the selected end date. Dividends are excluded.
 - **Total return** starts at 0% and includes reinvested dividends. On a log scale, equal distances represent equal growth factors in investment value.
 - **Investment growth** shows what 10,000 in the selected currency invested in each stock would have grown to with dividends reinvested.
-- **Max** requests data from 1 January 1990. The first usable date depends on stock coverage and currency. RBA history lets AUD and USD start together in 1990 when both listings have data. Other converted currencies start no earlier than 4 January 1999.
+- **Max** requests data from 1 January 1990. The first usable date depends on stock coverage and currency. RBA coverage can extend the 12 supported conversions back to 1990. Other converted currencies start no earlier than 4 January 1999.
 - **Common window:** Read the dates above the chart. This is the shared measurement window, which may be shorter than the dates you requested. In **Common start**, values after the common end are dimmed in the table.
 - **Metrics:** Total return is the cumulative change over the measured window; CAGR is its annualized growth rate. Annualized volatility measures how variable daily returns were. Max drawdown is the largest peak-to-trough decline. Best and worst month show the strongest and weakest measured monthly changes. A dash means the metric could not be calculated.
 - **Values:** The table lists the same values as the chart, newest first. Scroll horizontally if needed and select **Show more** for older dates. A dash means no plotted value; an asterisk follows a missing expected session.

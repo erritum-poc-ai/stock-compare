@@ -47,7 +47,7 @@ const body = {
 };
 
 describe('catalogue', () => {
-  it('holds only verified common stocks and ADRs with unique IDs', () => {
+  it('holds verified stocks, ADRs and benchmark ETFs with unique IDs', () => {
     expect(catalogue.length).toBeGreaterThanOrEqual(20);
     expect(new Set(catalogue.map((e) => e.listing.id)).size).toBe(catalogue.length);
     expect(catalogue.map((e) => e.listing.symbol)).not.toContain('AZN');
@@ -67,6 +67,20 @@ describe('GET /v1/listings', () => {
       await (await app.request('/v1/listings?q=semiconductor')).json(),
     );
     expect(byName.listings.map((l) => l.id)).toEqual(['XNYS:TSM']);
+  });
+
+  it('offers three fund trackers and supports benchmark IDs in a comparison', async () => {
+    const app = createApp({ prices: syntheticPrices() });
+    const page = listingSearchResponseSchema.parse(
+      await (await app.request('/v1/listings?q=benchmark')).json(),
+    );
+    const listingIds = page.listings.map((l) => l.id);
+    expect(listingIds).toEqual(['XNAS:ONEQ', 'XNAS:QQQ', 'ARCX:SPY']);
+    expect(page.listings.every((l) => l.instrumentType === 'benchmark_etf')).toBe(true);
+    const result = comparisonResponseSchema.parse(
+      await (await post(app, { ...body, listingIds })).json(),
+    );
+    expect(result.series).toHaveLength(3);
   });
 
   it('filters by exchange and pages with a cursor', async () => {
