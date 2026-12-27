@@ -8,6 +8,7 @@ import {
   statusResponseSchema,
 } from '@stock-compare/core/comparison-api';
 import { type ErrorResponse, errorResponseSchema } from '@stock-compare/core/errors';
+import { firstEcbDate } from '@stock-compare/core/fx';
 import { healthResponseSchema } from '@stock-compare/core/health-api';
 import {
   listingIdSchema,
@@ -28,6 +29,7 @@ import {
   searchListings,
 } from './catalogue.ts';
 import type { FxSource } from './ecb.ts';
+import type { RbaSource } from './rba.ts';
 import type { PriceSource } from './tiingo.ts';
 
 interface RequestLog {
@@ -42,6 +44,7 @@ export interface AppOptions {
   /** Live price source; absent when no Tiingo token is configured. */
   prices?: PriceSource;
   fx?: FxSource;
+  rba?: RbaSource;
   budget?: RequestBudget;
   corsOrigins?: readonly string[];
   now?: () => Date;
@@ -54,6 +57,10 @@ const upstreamConcurrency = 3;
 
 const attribution = {
   tiingo: { text: 'Data sourced by Tiingo', url: 'https://www.tiingo.com' },
+  rba: {
+    text: 'Source: Reserve Bank of Australia (FXRUSD through 1998), converted by Stock Compare',
+    url: 'https://www.rba.gov.au/statistics/historical-data.html',
+  },
   ecb: {
     text: 'Source: European Central Bank; converted by Stock Compare',
     url: 'https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html',
@@ -193,13 +200,16 @@ export function createApp(options: AppOptions = {}) {
 
       const retrievedAt = now().toISOString();
       try {
-        const [observations, euroRates] = await Promise.all([
+        const [observations, euroRates, australianRates] = await Promise.all([
           mapLimit(entries, upstreamConcurrency, (entry) =>
             prices.adjustedCloses(entry.tiingoTicker, request.from, request.to),
           ),
           request.currency === 'USD' || !fx
             ? Promise.resolve([])
             : fx.euroRates(['USD', request.currency], request.from, request.to),
+          request.currency === 'AUD' && request.from < firstEcbDate && options.rba
+            ? options.rba.rates(request.from, request.to)
+            : Promise.resolve([]),
         ]);
         const result = buildComparison(
           request,
@@ -208,12 +218,14 @@ export function createApp(options: AppOptions = {}) {
             observations: observations[i] ?? [],
           })),
           usEquityCalendar,
-          euroRates,
+          [...euroRates, ...australianRates],
         );
         const provenance: ComparisonResponse['provenance'] = [
           { source: 'tiingo', retrievedAt, attribution: attribution.tiingo },
         ];
-        if (request.currency !== 'USD') {
+        if (australianRates.length > 0)
+          provenance.push({ source: 'rba', retrievedAt, attribution: attribution.rba });
+        if (request.currency !== 'USD' && request.to >= firstEcbDate) {
           provenance.push({ source: 'ecb', retrievedAt, attribution: attribution.ecb });
         }
         return context.json(

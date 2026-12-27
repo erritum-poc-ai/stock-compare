@@ -1,7 +1,7 @@
 /** Raised for any upstream failure. Its message never reaches clients or logs. */
 export class UpstreamError extends Error {
   // Plain fields, not parameter properties: `node src/server.ts` only strips types (D32).
-  readonly source: 'tiingo' | 'ecb';
+  readonly source: 'tiingo' | 'ecb' | 'rba';
   readonly reason: 'status' | 'network' | 'timeout' | 'too_large' | 'invalid';
   readonly status: number | undefined;
 
@@ -32,6 +32,11 @@ export interface UpstreamRequest {
  * Returns the body text, or `undefined` for an allowed empty status.
  */
 export async function getText(fetchImpl: Fetch, request: UpstreamRequest) {
+  const bytes = await getBytes(fetchImpl, request);
+  return bytes === undefined ? undefined : new TextDecoder().decode(bytes);
+}
+
+export async function getBytes(fetchImpl: Fetch, request: UpstreamRequest) {
   const { source, url } = request;
   if (url.origin !== request.allowedOrigin) throw new UpstreamError(source, 'invalid');
 
@@ -71,7 +76,7 @@ async function readCapped(response: Response, maxBytes: number, source: Upstream
     throw new UpstreamError(source, 'too_large');
   }
   const reader = response.body?.getReader();
-  if (!reader) return '';
+  if (!reader) return Buffer.alloc(0);
   const chunks: Uint8Array[] = [];
   let size = 0;
   for (;;) {
@@ -84,5 +89,5 @@ async function readCapped(response: Response, maxBytes: number, source: Upstream
     }
     chunks.push(value);
   }
-  return new TextDecoder().decode(Buffer.concat(chunks));
+  return Buffer.concat(chunks);
 }

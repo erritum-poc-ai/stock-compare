@@ -544,6 +544,12 @@ function Results({
             {formatDate(result.window.commonStart)}.
           </Text>
         )}
+        {result.provenance.some((p) => p.source === 'rba') && (
+          <Text style={styles.muted}>
+            AUD conversion uses Reserve Bank of Australia rates through 1998 and ECB rates from 4
+            January 1999.
+          </Text>
+        )}
         {result.warnings.length > 0 ? (
           <Notice>
             {result.warnings.map((w, i) => (
@@ -714,9 +720,9 @@ function describeWarning(w: ComparisonWarning, symbols: Map<string, string>): st
     case 'calendar_unverified':
       return 'Dates before 2000 are not checked against an exchange calendar, so gaps there are not detected.';
     case 'fx_rate_carried':
-      return `${n} session${n === 1 ? '' : 's'} use an earlier ECB exchange rate.`;
+      return `${who} uses an earlier exchange rate for ${n} session${n === 1 ? '' : 's'}.`;
     case 'fx_rate_missing':
-      return `${n} session${n === 1 ? '' : 's'} have no ECB exchange rate and are left out.`;
+      return `${who} has ${n} session${n === 1 ? '' : 's'} excluded due to missing exchange rates.`;
     case 'overlap_dropped_observations':
       return `${n} observation${n === 1 ? '' : 's'} not shared by every listing were dropped.`;
   }

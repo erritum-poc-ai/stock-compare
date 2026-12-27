@@ -12,6 +12,7 @@
     "stress:web": "node scripts/stress.ts --web"
   },
   "dependencies": {
+    "@e965/xlsx": "0.20.3",
     "@hono/node-server": "2.1.13",
     "@stock-compare/core": "workspace:*",
     "hono": "5.0.5",

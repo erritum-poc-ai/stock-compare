@@ -42,9 +42,9 @@ export const warningCodeSchema = z.enum([
   'data_gaps',
   /** Some dates predate the verified session calendar, so gaps there are not detected. */
   'calendar_unverified',
-  /** Some sessions use an ECB fix from an earlier day. */
+  /** Some sessions use an FX fix from an earlier day. */
   'fx_rate_carried',
-  /** Some sessions have no ECB fix within the carry window and are left out. */
+  /** Some sessions have no FX fix within the carry window and are left out. */
   'fx_rate_missing',
   /** Common overlap only dropped observations that not every listing has. */
   'overlap_dropped_observations',
@@ -111,7 +111,7 @@ export const comparisonSeriesSchema = z.strictObject({
 export type ComparisonSeries = z.infer<typeof comparisonSeriesSchema>;
 
 export const provenanceSchema = z.strictObject({
-  source: z.enum(['tiingo', 'ecb']),
+  source: z.enum(['tiingo', 'ecb', 'rba']),
   retrievedAt: z.iso.datetime(),
   attribution: z.strictObject({ text: z.string(), url: z.url() }),
 });

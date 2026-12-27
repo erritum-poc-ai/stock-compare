@@ -1,9 +1,8 @@
 import { addDays, type CivilDate } from '@stock-compare/core/dates';
-import { type EuroReferenceRate, maxCarryDays } from '@stock-compare/core/fx';
+import { type EuroReferenceRate, firstEcbDate, maxCarryDays } from '@stock-compare/core/fx';
 import { type Fetch, getText, UpstreamError } from './upstream.ts';
 
 const origin = 'https://data-api.ecb.europa.eu';
-const firstReferenceDate = '1999-01-04';
 // The ECB can time out on a single multi-decade query. Bound each request to
 // roughly five years and limit the number of concurrent requests per comparison.
 const daysPerRequest = 1_826;
@@ -32,8 +31,8 @@ export function createEcbSource(fetchImpl: Fetch = fetch): FxSource {
       // There are no ECB euro reference rates before 1999 or for future dates.
       const today = new Date().toISOString().slice(0, 10);
       const end = to < today ? to : today;
-      let start = from <= firstReferenceDate ? firstReferenceDate : addDays(from, -maxCarryDays);
-      if (start < firstReferenceDate) start = firstReferenceDate;
+      let start = from <= firstEcbDate ? firstEcbDate : addDays(from, -maxCarryDays);
+      if (start < firstEcbDate) start = firstEcbDate;
 
       const rates: EuroReferenceRate[] = [];
       const wantedSet = new Set(wanted);

@@ -7,7 +7,7 @@ import type {
   ComparisonWarning,
 } from './comparison-api.ts';
 import { addDays, type CivilDate, civilDate, daysBetween } from './dates.ts';
-import { createRateLookup, type EuroReferenceRate } from './fx.ts';
+import { createRateLookup, type ReferenceRate } from './fx.ts';
 import type { Listing } from './listings-api.ts';
 import { computeMetrics } from './metrics.ts';
 
@@ -42,16 +42,16 @@ interface Converted {
  * computes metrics up to the common end. Pure and deterministic.
  *
  * @param inputs one entry per requested listing, in request order.
- * @param euroRates ECB rates covering the range; required unless the base is USD.
+ * @param rates Reference rates covering the range; required unless the base is USD.
  */
 export function buildComparison(
   request: ComparisonRequest,
   inputs: readonly ComparisonInput[],
   calendar: SessionCalendar,
-  euroRates: readonly EuroReferenceRate[] = [],
+  rates: readonly ReferenceRate[] = [],
 ): ComparisonResult {
   const warnings: ComparisonWarning[] = [];
-  const converted = inputs.map((input) => convertSeries(input, request, euroRates, warnings));
+  const converted = inputs.map((input) => convertSeries(input, request, rates, warnings));
 
   const basis = {
     currency: request.currency,
@@ -82,7 +82,7 @@ export function buildComparison(
 function convertSeries(
   input: ComparisonInput,
   request: ComparisonRequest,
-  euroRates: readonly EuroReferenceRate[],
+  rates: readonly ReferenceRate[],
   warnings: ComparisonWarning[],
 ): Converted[] {
   const listingId = input.listing.id;
@@ -93,7 +93,7 @@ function convertSeries(
     return inRange.map((o) => ({ date: o.date, value: o.adjClose, close: o.close }));
   }
 
-  const lookup = createRateLookup(input.listing.quoteCurrency, request.currency, euroRates);
+  const lookup = createRateLookup(input.listing.quoteCurrency, request.currency, rates);
   const result: Converted[] = [];
   let carried = 0;
   let missing = 0;
