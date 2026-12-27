@@ -8,7 +8,7 @@ import {
   statusResponseSchema,
 } from '@stock-compare/core/comparison-api';
 import { type ErrorResponse, errorResponseSchema } from '@stock-compare/core/errors';
-import { firstEcbDate } from '@stock-compare/core/fx';
+import { ecbStartFor, supportsRba } from '@stock-compare/core/fx';
 import { healthResponseSchema } from '@stock-compare/core/health-api';
 import {
   listingIdSchema,
@@ -58,7 +58,7 @@ const upstreamConcurrency = 3;
 const attribution = {
   tiingo: { text: 'Data sourced by Tiingo', url: 'https://www.tiingo.com' },
   rba: {
-    text: 'Source: Reserve Bank of Australia (FXRUSD through 1998), converted by Stock Compare',
+    text: 'Source: Reserve Bank of Australia (historical daily quotes), converted by Stock Compare',
     url: 'https://www.rba.gov.au/statistics/historical-data.html',
   },
   ecb: {
@@ -207,8 +207,10 @@ export function createApp(options: AppOptions = {}) {
           request.currency === 'USD' || !fx
             ? Promise.resolve([])
             : fx.euroRates(['USD', request.currency], request.from, request.to),
-          request.currency === 'AUD' && request.from < firstEcbDate && options.rba
-            ? options.rba.rates(request.from, request.to)
+          supportsRba(request.currency) &&
+          request.from < ecbStartFor(request.currency) &&
+          options.rba
+            ? options.rba.rates(request.from, request.to, request.currency)
             : Promise.resolve([]),
         ]);
         const result = buildComparison(
@@ -225,7 +227,7 @@ export function createApp(options: AppOptions = {}) {
         ];
         if (australianRates.length > 0)
           provenance.push({ source: 'rba', retrievedAt, attribution: attribution.rba });
-        if (request.currency !== 'USD' && request.to >= firstEcbDate) {
+        if (request.currency !== 'USD' && request.to >= ecbStartFor(request.currency)) {
           provenance.push({ source: 'ecb', retrievedAt, attribution: attribution.ecb });
         }
         return context.json(

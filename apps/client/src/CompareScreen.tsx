@@ -3,9 +3,12 @@ import type {
   ComparisonResponse,
   ComparisonWarning,
 } from '@stock-compare/core/comparison-api';
+import { usEquityCalendar } from '@stock-compare/core/calendar';
+import { focusComparison, sharedSessions, returnBreakdown } from '@stock-compare/core/comparison';
+import { chooseRange, moveRange, type Selection } from './lib/selection';
 import { maxListingsPerComparison } from '@stock-compare/core/comparison-api';
 import type { Budget, ErrorResponse } from '@stock-compare/core/errors';
-import { type BaseCurrency, baseCurrencies } from '@stock-compare/core/fx';
+import { type BaseCurrency, baseCurrencies, ecbStartFor } from '@stock-compare/core/fx';
 import { instrumentTypeLabels, type Listing } from '@stock-compare/core/listings-api';
 import { productName } from '@stock-compare/core/product';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
@@ -207,7 +210,7 @@ export default function CompareScreen() {
             </Text>
             <Text style={styles.body}>
               Compare total return (adjusted for splits and dividends) of U.S.-listed stocks and
-              ADRs.
+              ADRs against benchmark ETFs.
             </Text>
           </View>
 
@@ -341,6 +344,17 @@ function ListingPicker({
   const [query, setQuery] = useState('');
   const [matches, setMatches] = useState<Listing[]>([]);
   const [failed, setFailed] = useState(false);
+  const [benchmarks, setBenchmarks] = useState<Listing[]>([]);
+  useEffect(() => {
+    const abort = new AbortController();
+    void searchListings({ q: 'benchmark' }, abort.signal)
+      .then((response) => {
+        if (response.ok)
+          setBenchmarks(response.data.listings.filter((l) => l.instrumentType === 'benchmark_etf'));
+      })
+      .catch(() => undefined);
+    return () => abort.abort();
+  }, []);
   const full = selected.length >= maxListingsPerComparison;
 
   useEffect(() => {
@@ -379,6 +393,38 @@ function ListingPicker({
         </View>
       ) : (
         <Text style={styles.body}>Add up to {maxListingsPerComparison} listings.</Text>
+      )}
+      {benchmarks.length > 0 && (
+        <View style={styles.benchmarkPanel}>
+          <Text style={styles.label}>Benchmark ETFs</Text>
+          <Text style={styles.muted}>
+            Add a tracker, then select Compare. The latest listing start sets the shared period. ETF
+            returns include fund costs.
+          </Text>
+          <View style={styles.wrap}>
+            {benchmarks.map((b) => {
+              if (b.evidence.source !== 'fund_issuer') return null;
+              const added = selected.some((l) => l.id === b.id);
+              return (
+                <Button
+                  key={b.id}
+                  label={
+                    (added ? '✓ ' : '+ ') +
+                    b.evidence.index +
+                    ' · ' +
+                    b.symbol +
+                    ' (' +
+                    b.evidence.availableFrom.slice(0, 4) +
+                    ')'
+                  }
+                  variant={added ? 'primary' : 'secondary'}
+                  disabled={!added && full}
+                  onPress={() => (added ? onRemove(b.id) : onAdd(b))}
+                />
+              );
+            })}
+          </View>
+        </View>
       )}
       <TextInput
         accessibilityLabel="Search by ticker or company name"
@@ -456,7 +502,7 @@ function DateField({
         onChangeText={(t) => {
           if (readOnly) return;
           setText(t);
-          if (/^\d{4}-\d{2}-\d{2}$/.test(t)) onChange(t);
+          onChange(t);
         }}
         placeholder={placeholder}
         placeholderTextColor={colors.muted}
@@ -465,6 +511,92 @@ function DateField({
       />
       {!valid ? <Text style={styles.errorText}>Use YYYY-MM-DD format.</Text> : null}
       {helperText ? <Text style={styles.muted}>{helperText}</Text> : null}
+    </View>
+  );
+}
+
+function RangeControls({
+  dates,
+  selection,
+  change,
+}: {
+  dates: string[];
+  selection: Selection | null;
+  change: (s: Selection | null) => void;
+}) {
+  const current = selection ?? { left: 0, right: dates.length - 1 };
+  const start = dates[current.left] ?? '';
+  const end = dates[current.right] ?? '';
+  const [custom, setCustom] = useState(false);
+  const [from, setFrom] = useState(start);
+  const [to, setTo] = useState(end);
+  const valid = custom ? chooseRange(dates, from, to) : null;
+  const apply = (next: Selection | null) => {
+    setCustom(false);
+    change(next?.left === 0 && next.right === dates.length - 1 ? null : next);
+  };
+  return (
+    <View style={styles.benchmarkPanel}>
+      <Text style={styles.label}>
+        Chart range · {formatDate(start)} – {formatDate(end)}
+      </Text>
+      <View style={styles.wrap}>
+        <Button
+          label="＋ Zoom in"
+          disabled={current.right - current.left < 2}
+          onPress={() => apply(moveRange(current, dates.length, 'in'))}
+        />
+        <Button
+          label="− Zoom out"
+          disabled={!selection}
+          onPress={() => apply(moveRange(current, dates.length, 'out'))}
+        />
+        {selection && (
+          <>
+            <Button
+              label="← Earlier"
+              disabled={current.left === 0}
+              onPress={() => apply(moveRange(current, dates.length, 'earlier'))}
+            />
+            <Button
+              label="Later →"
+              disabled={current.right === dates.length - 1}
+              onPress={() => apply(moveRange(current, dates.length, 'later'))}
+            />
+          </>
+        )}
+        <Button
+          label={custom ? 'Cancel' : 'Select dates'}
+          onPress={() => {
+            setFrom(start);
+            setTo(end);
+            setCustom(!custom);
+          }}
+        />
+        <Button label="Reset" disabled={!selection && !custom} onPress={() => apply(null)} />
+      </View>
+      {custom && (
+        <>
+          <View style={styles.row}>
+            <DateField label="Chart from" value={from} onChange={setFrom} />
+            <DateField label="Chart to" value={to} onChange={setTo} />
+          </View>
+          <Text style={styles.muted}>
+            Choose at least two shared trading days between {dates[0]} and {dates.at(-1)}.
+            Non-trading dates move inward.
+          </Text>
+          <Button
+            variant="primary"
+            label="Apply dates"
+            disabled={!valid}
+            onPress={() => valid && apply(valid)}
+          />
+        </>
+      )}
+      <Text style={styles.muted}>
+        Zoom in on the latest half or choose dates. Returns, metrics and the table update without
+        fetching more prices. Shared links retain the original range.
+      </Text>
     </View>
   );
 }
@@ -482,7 +614,7 @@ function BudgetLine({ budget, listings }: { budget: Budget | undefined; listings
 }
 
 function Results({
-  result,
+  result: source,
   width,
   scale,
   onScale,
@@ -492,6 +624,20 @@ function Results({
   scale: YScale;
   onScale: (s: YScale) => void;
 }) {
+  const dates = useMemo(() => sharedSessions(source.series), [source]);
+  const [selection, setSelection] = useState<Selection | null>(null);
+  const result = useMemo(
+    () =>
+      selection
+        ? focusComparison(source, dates[selection.left], dates[selection.right], usEquityCalendar)
+        : source,
+    [source, selection, dates],
+  );
+  const benchmarks = result.series.filter((s) => s.listing.instrumentType === 'benchmark_etf');
+  const money = useMemo(
+    () => valueFormatter('growth', result.basis.currency),
+    [result.basis.currency],
+  );
   const [rows, setRows] = useState(tablePage);
   const [linkError, setLinkError] = useState(false);
   const [selectedMode, setMode] = useState<ChartMode>('return');
@@ -525,7 +671,7 @@ function Results({
         ) : null}
         <Text style={styles.body}>
           {mode === 'price'
-            ? 'Closing price per share, adjusted for splits through the end of the selected range. Dividends excluded.'
+            ? 'Closing price per share, adjusted for splits through the original comparison end. Dividends excluded.'
             : mode === 'return'
               ? 'Change since the first plotted date, including reinvested dividends.'
               : 'Value of ' +
@@ -546,8 +692,8 @@ function Results({
         )}
         {result.provenance.some((p) => p.source === 'rba') && (
           <Text style={styles.muted}>
-            AUD conversion uses Reserve Bank of Australia rates through 1998 and ECB rates from 4
-            January 1999.
+            {result.basis.currency} conversion uses Reserve Bank of Australia rates before{' '}
+            {formatDate(ecbStartFor(result.basis.currency))} and ECB rates thereafter.
           </Text>
         )}
         {result.warnings.length > 0 ? (
@@ -559,11 +705,22 @@ function Results({
             ))}
           </Notice>
         ) : null}
+        {dates.length >= 2 && (
+          <RangeControls
+            dates={dates}
+            selection={selection}
+            change={(next) => {
+              setRows(tablePage);
+              setSelection(next);
+            }}
+          />
+        )}
         <ChipGroup label="Vertical scale">
           <Chip label="Linear" selected={scale === 'linear'} onPress={() => onScale('linear')} />
           <Chip label="Log" selected={scale === 'log'} onPress={() => onScale('log')} />
         </ChipGroup>
         <Chart
+          fit={!!selection}
           result={result}
           series={series}
           mode={mode}
@@ -571,6 +728,37 @@ function Results({
           width={width}
           scale={scale}
         />
+      </View>
+
+      <View style={styles.card}>
+        <SectionTitle>Return breakdown</SectionTitle>
+        <Text style={styles.muted}>
+          Each investment starts at {money(principal)}. The dividend effect is the extra gain or
+          loss from reinvesting distributions, including growth on the additional shares. It can
+          also reflect other provider adjustments.
+        </Text>
+        {result.series.map((s, i) => {
+          const parts = returnBreakdown(s);
+          return (
+            <View
+              key={s.listing.id}
+              style={[styles.metric, { borderLeftColor: seriesStyle(i).color }]}
+            >
+              <Text style={styles.matchSymbol}>{s.listing.symbol}</Text>
+              {parts ? (
+                <View style={styles.wrap}>
+                  <Stat label="Price change" value={formatPercent(parts.price)} />
+                  <Stat label="Price gain / loss" value={money(principal * parts.price)} />
+                  <Stat label="Dividend effect" value={money(principal * parts.dividends)} />
+                  <Stat label="Total gain / loss" value={money(principal * parts.total)} />
+                  <Stat label="Ending value" value={money(principal * (1 + parts.total))} />
+                </View>
+              ) : (
+                <Text style={styles.muted}>Two closing prices are needed for this breakdown.</Text>
+              )}
+            </View>
+          );
+        })}
       </View>
 
       <View style={styles.card}>
@@ -591,6 +779,31 @@ function Results({
               {m ? (
                 <View style={styles.wrap}>
                   <Stat label="Total return" value={formatPercent(m.totalReturn)} />
+                  {benchmarks
+                    .filter((b) => b.listing.id !== s.listing.id)
+                    .map((b) => {
+                      const other = b.metrics;
+                      const comparable =
+                        other &&
+                        m.startDate === other.startDate &&
+                        m.endDate === other.endDate &&
+                        m.totalReturn !== null &&
+                        other.totalReturn !== null;
+                      return (
+                        <Stat
+                          key={b.listing.id}
+                          label={'vs ' + b.listing.symbol + ' (percentage points)'}
+                          value={
+                            comparable
+                              ? formatPercent(m.totalReturn! - other.totalReturn!).replace(
+                                  '%',
+                                  ' pp',
+                                )
+                              : '—'
+                          }
+                        />
+                      );
+                    })}
                   <Stat label="CAGR" value={formatPercent(m.cagr)} />
                   <Stat label="Volatility (ann.)" value={formatPercent(m.volatility, false)} />
                   <Stat label="Max drawdown" value={formatPercent(m.maxDrawdown?.value)} />
@@ -771,6 +984,12 @@ const styles = StyleSheet.create({
   },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  benchmarkPanel: {
+    padding: space.md,
+    backgroundColor: colors.readOnlyBg,
+    borderRadius: 8,
+    gap: space.sm,
+  },
   selectedChip: { borderLeftWidth: 4, borderRadius: 8 },
   input: {
     minHeight: minTouch,

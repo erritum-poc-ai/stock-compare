@@ -1,18 +1,23 @@
 import { addDays, type CivilDate } from '@stock-compare/core/dates';
-import { type AustralianReferenceRate, firstEcbDate, maxCarryDays } from '@stock-compare/core/fx';
+import {
+  type AustralianReferenceRate,
+  ecbStartFor,
+  maxCarryDays,
+  rbaSeries,
+} from '@stock-compare/core/fx';
 import { read, utils } from '@e965/xlsx';
 import { z } from 'zod';
 import { type Fetch, getBytes, UpstreamError } from './upstream.ts';
 
 const origin = 'https://www.rba.gov.au';
-const archives = ['1987-1990', '1991-1994', '1995-1998'] as const;
+const archives = ['1987-1990', '1991-1994', '1995-1998', '1999-2002'] as const;
 type Archive = (typeof archives)[number];
 const observation = z.tuple([
   z.number().int().positive(),
-  z.union([z.literal('Closed'), z.number().finite().positive()]),
+  z.union([z.enum(['Closed', 'CLOSED']), z.number().finite().positive()]),
 ]);
 
-/** Read only the RBA's Data sheet and FXRUSD column. Dates are Excel day numbers. */
+/** Read only the RBA's Data sheet and verified currency columns. Dates are Excel day numbers. */
 export function parseRbaArchive(bytes: Buffer, period: Archive): AustralianReferenceRate[] {
   try {
     if (bytes.subarray(0, 8).toString('hex') !== 'd0cf11e0a1b11ae1') throw new Error();
@@ -26,7 +31,7 @@ export function parseRbaArchive(bytes: Buffer, period: Archive): AustralianRefer
     });
     const sheet = workbook.Sheets.Data;
     const metadata = sheet
-      ? utils.sheet_to_json<unknown[]>(sheet, { header: 1, range: 'A1:B11', blankrows: true })
+      ? utils.sheet_to_json<unknown[]>(sheet, { header: 1, range: 'A1:AB11', blankrows: true })
       : [];
     if (
       !sheet ||
@@ -37,10 +42,21 @@ export function parseRbaArchive(bytes: Buffer, period: Archive): AustralianRefer
       metadata[8]?.[1] !== 'RBA'
     )
       throw new Error();
+    const columns = Object.entries(rbaSeries).map(([currency, id]) => {
+      const index = metadata[10]?.indexOf(id) ?? -1;
+      if (
+        index < 0 ||
+        metadata[5]?.[index] !== currency ||
+        metadata[8]?.[index] !== 'RBA' ||
+        metadata[1]?.[index] !== 'A$1=' + currency
+      )
+        throw new Error();
+      return { currency: currency as keyof typeof rbaSeries, index };
+    });
     const rows = utils.sheet_to_json<unknown[]>(sheet, {
       header: 1,
       raw: true,
-      range: 'A12:B1100',
+      range: 'A12:AB1100',
       blankrows: false,
     });
     const rates: AustralianReferenceRate[] = [];
@@ -51,7 +67,15 @@ export function parseRbaArchive(bytes: Buffer, period: Archive): AustralianRefer
       const date = addDays('1899-12-30', serial);
       if (date <= last || date < start + '-01-01' || date > end + '-12-31') throw new Error();
       last = date;
-      if (usdPerAud !== 'Closed') rates.push({ date, usdPerAud });
+      if (typeof usdPerAud === 'string') continue;
+      const unitsPerAud: NonNullable<AustralianReferenceRate['unitsPerAud']> = {};
+      for (const { currency, index } of columns) {
+        const value = row[index];
+        if (value === undefined || value === '' || value === ' --') continue;
+        if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) throw new Error();
+        unitsPerAud[currency] = value;
+      }
+      rates.push({ date, usdPerAud, unitsPerAud });
     }
     if (rates.length < 950 || rates.length > 1050) throw new Error();
     return rates;
@@ -61,11 +85,11 @@ export function parseRbaArchive(bytes: Buffer, period: Archive): AustralianRefer
 }
 
 export interface RbaSource {
-  rates(from: CivilDate, to: CivilDate): Promise<AustralianReferenceRate[]>;
+  rates(from: CivilDate, to: CivilDate, currency?: string): Promise<AustralianReferenceRate[]>;
 }
 
 export function createRbaSource(fetchImpl: Fetch = fetch): RbaSource {
-  // Only the three completed public archives are cached. Retry failed downloads.
+  // Only the completed public archives are cached. Retry failed downloads.
   const cache = new Map<Archive, Promise<AustralianReferenceRate[]>>();
   async function download(period: Archive) {
     const bytes = await getBytes(fetchImpl, {
@@ -80,11 +104,15 @@ export function createRbaSource(fetchImpl: Fetch = fetch): RbaSource {
     return parseRbaArchive(bytes, period);
   }
   return {
-    async rates(from, to) {
-      if (from >= firstEcbDate) return [];
+    async rates(from, to, currency = 'AUD') {
+      const cutoff = ecbStartFor(currency);
+      if (from >= cutoff) return [];
       const start = addDays(from, -maxCarryDays);
       const needed = archives.filter(
-        (period) => period.slice(0, 4) <= to.slice(0, 4) && period.slice(5) >= start.slice(0, 4),
+        (period) =>
+          (period !== '1999-2002' || currency === 'CNY') &&
+          period.slice(0, 4) <= to.slice(0, 4) &&
+          period.slice(5) >= start.slice(0, 4),
       );
       const batches = await Promise.all(
         needed.map((period) => {
@@ -99,7 +127,7 @@ export function createRbaSource(fetchImpl: Fetch = fetch): RbaSource {
           return batch;
         }),
       );
-      return batches.flat().filter((r) => r.date >= start && r.date <= to);
+      return batches.flat().filter((r) => r.date >= start && r.date <= to && r.date < cutoff);
     },
   };
 }

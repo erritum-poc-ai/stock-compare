@@ -1,0 +1,8 @@
+# ADR 0008 — Comparison tools and historical currency coverage
+
+Accepted 27 December 2026. Extends the catalogue, date selection and FX policies in ADRs 0002, 0003, 0005 and 0007.
+
+- The API reads verified, matching-date RBA quotes for CAD, CHF, CNY, GBP, HKD, IDR, JPY, KRW, MYR, NZD and SGD from the same [daily archives](https://www.rba.gov.au/statistics/historical-data.html) as AUD. Divide units per AUD by USD per AUD. Carry only a complete pair for up to four calendar days. Switch to ECB on 13 January 2000 for CNY and 4 January 1999 for the others and leave unavailable currencies unchanged.
+- Benchmarks are explicitly identified as ETFs. The catalogue verifies the funds against [State Street](https://www.ssga.com/us/en/intermediary/etfs/state-street-spdr-sp-500-etf-trust-spy), [Fidelity](https://www.fidelity.com/bin-public/060_www_fidelity_com/documents/mutual-funds/etf-name-changes.pdf), [Invesco](https://www.invesco.com/us/en/financial-products/etfs/invesco-qqq-trust-series-1.html) and Tiingo's supported tickers. Use their observed trading histories and existing limits. Only compare cumulative returns across identical measurement dates. ETF tracking differences and expenses affect results.
+- Date selection reuses loaded observations with shared endpoints. Rebase the index and recompute metrics, keeping the original split basis. Explicitly label the local range and preserve the original share URL.
+- Price return uses split-adjusted closes converted to the selected currency. The difference between adjusted total return and price return estimates the effect of reinvestment. It includes compounding and may include other adjustments. No distribution is counted twice.

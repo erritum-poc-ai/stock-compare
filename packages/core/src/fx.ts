@@ -49,13 +49,32 @@ export interface EuroReferenceRate {
   unitsPerEuro: number;
 }
 
+export const rbaSeries = {
+  JPY: 'FXRJY',
+  GBP: 'FXRUKPS',
+  CHF: 'FXRSF',
+  NZD: 'FXRNZD',
+  CAD: 'FXRCD',
+  HKD: 'FXRHKD',
+  SGD: 'FXRSD',
+  MYR: 'FXRMR',
+  KRW: 'FXRSKW',
+  IDR: 'FXRIR',
+  CNY: 'FXRCR',
+} as const;
+export function supportsRba(currency: string) {
+  return currency === 'AUD' || Object.hasOwn(rbaSeries, currency);
+}
+
 /** RBA FXRUSD is quoted in US dollars per Australian dollar. */
 export interface AustralianReferenceRate {
   date: CivilDate;
   usdPerAud: number;
+  unitsPerAud?: Partial<Record<keyof typeof rbaSeries, number>>;
 }
 export type ReferenceRate = EuroReferenceRate | AustralianReferenceRate;
 export const firstEcbDate = '1999-01-04';
+export const ecbStartFor = (currency: string) => (currency === 'CNY' ? '2000-01-13' : firstEcbDate);
 
 /** A conversion rate for one equity session, from a specific fix. */
 export interface SessionRate {
@@ -68,7 +87,7 @@ export interface SessionRate {
 export const maxCarryDays = 4;
 
 /**
- * Uses the reciprocal RBA quote for early USD to AUD sessions and ECB cross rates otherwise.
+ * Uses same-day RBA cross rates for early sessions and ECB cross rates otherwise.
  *
  * `rate = (to per EUR) / (from per EUR)`; EUR legs use 1. A session uses the fix
  * on its date, else the latest fix within the previous {@link maxCarryDays}
@@ -79,18 +98,21 @@ export function createRateLookup(
   to: string,
   rates: readonly ReferenceRate[],
 ): (date: CivilDate) => SessionRate | undefined {
-  const usdPerAud = new Map<CivilDate, number>();
+  const historical = new Map<CivilDate, number>();
   const byDate = new Map<CivilDate, Map<string, number>>();
   for (const rate of rates) {
     if ('usdPerAud' in rate) {
       if (
         from === 'USD' &&
-        to === 'AUD' &&
-        rate.date < firstEcbDate &&
+        supportsRba(to) &&
+        rate.date < ecbStartFor(to) &&
         Number.isFinite(rate.usdPerAud) &&
         rate.usdPerAud > 0
-      )
-        usdPerAud.set(rate.date, rate.usdPerAud);
+      ) {
+        const target = to === 'AUD' ? 1 : rate.unitsPerAud?.[to as keyof typeof rbaSeries];
+        if (target && target > 0 && Number.isFinite(target))
+          historical.set(rate.date, target / rate.usdPerAud);
+      }
       continue;
     }
     if (!(rate.unitsPerEuro > 0) || !Number.isFinite(rate.unitsPerEuro)) continue;
@@ -108,8 +130,8 @@ export function createRateLookup(
   return (date) => {
     for (let back = 0; back <= maxCarryDays; back += 1) {
       const fixDate = addDays(date, -back);
-      const direct = usdPerAud.get(fixDate);
-      if (direct !== undefined) return { rate: 1 / direct, fixDate, carried: back > 0 };
+      const direct = historical.get(fixDate);
+      if (direct !== undefined) return { rate: direct, fixDate, carried: back > 0 };
       const day = byDate.get(fixDate);
       if (!day) continue;
       const fromPerEuro = leg(day, from);

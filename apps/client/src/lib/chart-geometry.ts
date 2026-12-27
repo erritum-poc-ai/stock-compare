@@ -73,6 +73,7 @@ export function yAxis(
   max: number,
   scale: YScale,
   base: number | null = 100,
+  fit = false,
 ): { domain: [number, number]; ticks: Tick[] } {
   const label = (v: number) => (v >= 10_000 ? `${v / 1000}k` : String(Math.round(v * 100) / 100));
   if (scale === 'log') {
@@ -87,6 +88,17 @@ export function yAxis(
       ticks.sort((a, b) => a.value - b.value);
     }
     return { domain: [low, high], ticks };
+  }
+  if (fit && max > min) {
+    const step = niceStep((max - min) / 5);
+    const bottom = Math.floor(min / step);
+    const top = Math.ceil(max / step);
+    const ticks: Tick[] = [];
+    for (let i = 0; i <= top - bottom && i <= 10; i++) {
+      const value = Number(((bottom + i) * step).toPrecision(12));
+      ticks.push({ value, label: label(value) });
+    }
+    return { domain: [bottom * step, top * step], ticks };
   }
   const top = Math.max(max, base ?? max);
   const step = niceStep(top / 5);

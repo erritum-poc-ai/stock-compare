@@ -11,5 +11,6 @@
     "allowImportingTsExtensions": true,
     "types": ["node"]
   },
+  "exclude": ["**/dist/**", "**/node_modules/**"],
   "include": ["apps/api/**/*.ts", "packages/**/*.ts", "scripts/**/*.ts"]
 }

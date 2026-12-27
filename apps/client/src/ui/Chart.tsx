@@ -25,6 +25,7 @@ interface ChartProps {
   mode: ChartMode;
   formatValue: (value: number) => string;
   width: number;
+  fit?: boolean;
   scale: YScale;
 }
 
@@ -33,7 +34,15 @@ interface ChartProps {
  * and keyboard stepping). Drawn from the response's renderer-independent
  * points; the table below lists the same values.
  */
-export function Chart({ result, width, scale, series: plotted, mode, formatValue }: ChartProps) {
+export function Chart({
+  result,
+  width,
+  fit = false,
+  scale,
+  series: plotted,
+  mode,
+  formatValue,
+}: ChartProps) {
   const base = mode === 'price' ? null : mode === 'growth' ? principal : 100;
   const height = Math.round(Math.min(420, Math.max(240, width * 0.55)));
   const frame: Frame = { width, height, left: 70, right: 12, top: 12, bottom: 28 };
@@ -60,7 +69,7 @@ export function Chart({ result, width, scale, series: plotted, mode, formatValue
     const maxMs = Math.max(...times);
     const first = all.reduce((a, p) => (p.date < a ? p.date : a), all[0]?.date ?? '');
     const last = all.reduce((a, p) => (p.date > a ? p.date : a), all[0]?.date ?? '');
-    const y = yAxis(Math.min(...values), Math.max(...values), scale, base);
+    const y = yAxis(Math.min(...values), Math.max(...values), scale, base, fit);
     const scales = createScales(frame, [minMs, maxMs], y.domain, scale);
     return {
       first,
@@ -76,7 +85,7 @@ export function Chart({ result, width, scale, series: plotted, mode, formatValue
       })),
     };
     // frame is derived from width and height only.
-  }, [plotted, width, height, scale, base]);
+  }, [plotted, width, height, scale, base, fit]);
 
   // Sorted observation dates and fast per-series lookups built once per result.
   const lookup = useMemo(() => {

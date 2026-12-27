@@ -1,11 +1,12 @@
 import { z } from 'zod';
 import { civilDateSchema } from './dates.ts';
 
-export const exchangeMicSchema = z.enum(['XNAS', 'XNYS']);
+export const exchangeMicSchema = z.enum(['XNAS', 'XNYS', 'ARCX']);
 export type ExchangeMic = z.infer<typeof exchangeMicSchema>;
 
 export const exchangeNames: Record<ExchangeMic, string> = {
   XNAS: 'Nasdaq',
+  ARCX: 'NYSE Arca',
   XNYS: 'New York Stock Exchange',
 };
 
@@ -13,15 +14,16 @@ export const exchangeNames: Record<ExchangeMic, string> = {
 export const listingIdSchema = z
   .string()
   .max(20)
-  .regex(/^(XNAS|XNYS):[A-Z][A-Z0-9.]{0,9}$/, 'Expected an ID such as XNAS:NVDA');
+  .regex(/^(XNAS|XNYS|ARCX):[A-Z][A-Z0-9.]{0,9}$/, 'Expected an ID such as XNAS:NVDA');
 export type ListingId = z.infer<typeof listingIdSchema>;
 
-export const instrumentTypeSchema = z.enum(['common_stock', 'adr']);
+export const instrumentTypeSchema = z.enum(['common_stock', 'adr', 'benchmark_etf']);
 export type InstrumentType = z.infer<typeof instrumentTypeSchema>;
 
 export const instrumentTypeLabels: Record<InstrumentType, string> = {
   common_stock: 'Common stock',
   adr: 'ADR',
+  benchmark_etf: 'Benchmark ETF',
 };
 
 /** Official evidence for the listing's instrument type and venue. */
@@ -44,7 +46,15 @@ export const listingSchema = z.strictObject({
   instrumentType: instrumentTypeSchema,
   quoteCurrency: z.literal('USD'),
   calendar: z.strictObject({ id: z.string(), version: z.string() }),
-  evidence: listingEvidenceSchema,
+  evidence: z.union([
+    listingEvidenceSchema,
+    z.strictObject({
+      source: z.literal('fund_issuer'),
+      url: z.url({ protocol: /^https$/, hostname: /^www\.(ssga|invesco|fidelity)\.com$/ }),
+      index: z.string().min(1),
+      availableFrom: civilDateSchema,
+    }),
+  ]),
 });
 export type Listing = z.infer<typeof listingSchema>;
 

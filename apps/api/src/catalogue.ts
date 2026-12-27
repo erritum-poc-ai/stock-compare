@@ -25,7 +25,7 @@ export interface CatalogueEntry {
  * Excluded during review: AZN (its ADSs were replaced by directly listed
  * ordinary shares on 2026-02-02) and TTE (two Tiingo rows for one ticker).
  */
-export const catalogueVersion = '2026-12-15';
+export const catalogueVersion = '2026-12-27';
 
 type Row = [
   symbol: string,
@@ -95,9 +95,51 @@ function toEntry([symbol, name, exchange, type, cik, form, filedOn, accession, t
   return { listing, tiingoTicker: symbol.replace('.', '-').toLowerCase() };
 }
 
+// Venue and tracked index come from the issuer. Dates are Tiingo's first observations.
+const funds: CatalogueEntry[] = [
+  [
+    'SPY',
+    'ARCX',
+    'State Street SPDR S&P 500 ETF Trust',
+    'S&P 500',
+    '1993-01-29',
+    'https://www.ssga.com/us/en/intermediary/etfs/state-street-spdr-sp-500-etf-trust-spy',
+  ],
+  [
+    'ONEQ',
+    'XNAS',
+    'Fidelity Nasdaq Composite Index ETF',
+    'Nasdaq Composite',
+    '2003-10-01',
+    'https://www.fidelity.com/bin-public/060_www_fidelity_com/documents/mutual-funds/etf-name-changes.pdf',
+  ],
+  [
+    'QQQ',
+    'XNAS',
+    'Invesco QQQ ETF',
+    'Nasdaq-100',
+    '1999-03-10',
+    'https://www.invesco.com/us/en/financial-products/etfs/invesco-qqq-trust-series-1.html',
+  ],
+].map(([symbol, exchange, name, index, availableFrom, url]) => ({
+  listing: listingSchema.parse({
+    id: exchange + ':' + symbol,
+    symbol,
+    name,
+    exchange,
+    exchangeName: exchangeNames[exchange as ExchangeMic],
+    instrumentType: 'benchmark_etf',
+    quoteCurrency: 'USD',
+    calendar: { id: usEquityCalendar.id, version: usEquityCalendar.version },
+    evidence: { source: 'fund_issuer', url, index, availableFrom },
+  }),
+  tiingoTicker: symbol.toLowerCase(),
+}));
+
 /** The verified catalogue, sorted by symbol and validated at startup. */
 export const catalogue: readonly CatalogueEntry[] = rows
   .map(toEntry)
+  .concat(funds)
   .sort((a, b) => a.listing.symbol.localeCompare(b.listing.symbol));
 
 const byId = new Map(catalogue.map((entry) => [entry.listing.id, entry]));
@@ -120,9 +162,15 @@ export function searchListings(query: { q?: string; exchange?: ExchangeMic; offs
     if (query.exchange && listing.exchange !== query.exchange) continue;
     let rank: number | undefined;
     if (!q) rank = 0;
+    else if (q === 'BENCHMARK' && listing.instrumentType === 'benchmark_etf') rank = 1;
     else if (listing.symbol === q) rank = 0;
     else if (listing.symbol.startsWith(q)) rank = 1;
-    else if (listing.name.toUpperCase().includes(q)) rank = 2;
+    else if (
+      listing.name.toUpperCase().includes(q) ||
+      (listing.evidence.source === 'fund_issuer' &&
+        listing.evidence.index.toUpperCase().includes(q))
+    )
+      rank = 2;
     if (rank !== undefined) ranked.push({ entry, rank });
   }
   ranked.sort((a, b) => a.rank - b.rank);

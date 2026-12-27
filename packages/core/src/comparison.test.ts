@@ -1,7 +1,13 @@
 // Synthetic, hand-written protocol cases for tests only. Not market data.
 import { describe, expect, it } from 'vitest';
 import { usEquityCalendar } from './calendar.ts';
-import { type AdjustedClose, buildComparison } from './comparison.ts';
+import {
+  type AdjustedClose,
+  buildComparison,
+  focusComparison,
+  sharedSessions,
+  returnBreakdown,
+} from './comparison.ts';
 import { comparisonRequestSchema, comparisonResponseSchema } from './comparison-api.ts';
 import { addDays } from './dates.ts';
 import { createRateLookup } from './fx.ts';
@@ -193,6 +199,61 @@ describe('buildComparison', () => {
     expect(result.basis).toMatchObject({ kind: 'converted', label: 'Converted to GBP' });
     expect(result.warnings).toContainEqual({ code: 'fx_rate_carried', listingId: a.id, count: 1 });
     expect(result.warnings).toContainEqual({ code: 'fx_rate_missing', listingId: a.id, count: 1 });
+  });
+});
+
+describe('Historical return views', () => {
+  it('bridges the later CNY handover without changing the AUD cutoff', () => {
+    const rows = [
+      { date: '2000-01-12', usdPerAud: 0.5, unitsPerAud: { CNY: 4 } },
+      { date: '2000-01-13', currency: 'USD', unitsPerEuro: 1 },
+      { date: '2000-01-13', currency: 'CNY', unitsPerEuro: 8.5 },
+    ];
+    const get = createRateLookup('USD', 'CNY', rows);
+    expect(get('2000-01-12')?.rate).toBe(8);
+    expect(get('2000-01-13')?.rate).toBe(8.5);
+    expect(createRateLookup('USD', 'AUD', rows)('2000-01-12')).toBeUndefined();
+  });
+
+  it('uses a single RBA observation for both legs and preserves the carry limit', () => {
+    const rates = [
+      { date: '1990-01-02', usdPerAud: 0.75, unitsPerAud: { GBP: 0.45 } },
+      { date: '1990-01-03', usdPerAud: 0.7 },
+    ];
+    const get = createRateLookup('USD', 'GBP', rates);
+    expect(get('1990-01-03')?.rate).toBeCloseTo(0.6);
+    expect(get('1990-01-06')?.fixDate).toBe('1990-01-02');
+    expect(get('1990-01-07')).toBeUndefined();
+    expect(createRateLookup('USD', 'JPY', rates)('1990-01-02')).toBeUndefined();
+  });
+  it('rebases focused results, splits price from distributions and leaves the original intact', () => {
+    const a = listing('AAA');
+    const result = {
+      ...buildComparison(
+        request({ listingIds: [a.id] }),
+        [
+          {
+            listing: a,
+            observations: [
+              { date: '2024-01-02', close: 50, adjClose: 40 },
+              { date: '2024-01-03', close: 100, adjClose: 90 },
+              { date: '2024-01-04', close: 99, adjClose: 90 },
+            ],
+          },
+        ],
+        usEquityCalendar,
+      ),
+      budget: { hourRemaining: 1, dayRemaining: 2, resetsAt: null },
+      provenance: [],
+    };
+    expect(sharedSessions(result.series)).toHaveLength(3);
+    const focused = focusComparison(result, '2024-01-03', '2024-01-04', usEquityCalendar);
+    expect(focused.series[0]?.points.map((p) => p.value)).toEqual([100, 100]);
+    const parts = returnBreakdown(focused.series[0]);
+    expect(parts?.price).toBeCloseTo(-0.01);
+    expect(parts?.dividends).toBeCloseTo(0.01);
+    expect(parts?.total).toBe(0);
+    expect(result.series[0]?.points[2]?.value).toBe(225);
   });
 });
 
