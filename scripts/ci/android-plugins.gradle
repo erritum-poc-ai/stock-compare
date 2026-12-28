@@ -5,13 +5,20 @@ gradle.beforeSettings { settings ->
     if (settings.settingsDir.name == 'gradle-plugin') {
         // React Native resolves the same alias in the root and each subproject.
         settings.dependencyResolutionManagement.versionCatalogs.maybeCreate('libs').version('kotlin', compiler)
-        // AGP 9.5 removes Gradle's deprecated Configuration.setVisible calls.
-        settings.dependencyResolutionManagement.versionCatalogs.named('libs').get().version('agp', settings.providers.environmentVariable('CI_AGP_VERSION').get())
     } else if (settings.settingsDir.name in ['expo-gradle-plugin', 'expo-module-gradle-plugin']) {
         settings.pluginManagement.resolutionStrategy.eachPlugin {
             if (requested.id.id == 'org.jetbrains.kotlin.jvm' && requested.version?.startsWith('2.2.')) {
                 useVersion(compiler)
             }
         }
+    }
+}
+
+// Keep the included plugin builds on their published Java 11 compile API.
+// The Android project runs on JDK 17 and can load the newer AGP at runtime.
+gradle.beforeProject { project ->
+    if (gradle.parent == null && project == project.rootProject) {
+        def agp = project.providers.environmentVariable('CI_AGP_VERSION').get()
+        project.buildscript.dependencies.add('classpath', "com.android.tools.build:gradle:$agp")
     }
 }
