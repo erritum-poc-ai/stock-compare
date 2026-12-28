@@ -282,25 +282,18 @@ jobs:
           ccache --zero-stats
           # One ABI on pull requests keeps native compilation to a quarter (D28).
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            abi_flag=-PreactNativeArchitectures=arm64-v8a
+            abi_flag=-PreactNativeArchitectures=x86_64
           else
             abi_flag=
           fi
           # The generated 512 MiB metaspace limit was exhausted during release builds.
-          cat > "$RUNNER_TEMP/diagnostics.gradle" <<'GRADLE'
-          gradle.beforeProject { p ->
-            p.tasks.withType(JavaCompile).configureEach {
-              options.compilerArgs.addAll(['-Xlint:deprecation', '-Xlint:unchecked'])
-            }
-          }
-          GRADLE
-          gradle --no-daemon --build-cache --parallel --warning-mode all --init-script "$RUNNER_TEMP/diagnostics.gradle" \
+          gradle --no-daemon --build-cache --parallel --warning-mode all \
             -Dorg.gradle.jvmargs="-Xmx2g -XX:MaxMetaspaceSize=1g" \
             -Pandroid.kotlinVersion="$CI_KOTLIN_VERSION" \
             --init-script "$GITHUB_WORKSPACE/scripts/ci/android-plugins.gradle" \
             :app:assembleRelease $abi_flag
           ccache --show-stats --verbose
-      - name: Verify bundled Expo configuration
+      - name: Verify Expo configuration and Android manifest
         working-directory: apps/client/android
         run: |
           set -euo pipefail
@@ -316,11 +309,61 @@ jobs:
           values = [e.get(android + "value") for e in entries if e.get(android + "name") == "com.facebook.soloader.enabled"]
           if values != ["true"]:
               sys.exit(f"Unexpected SoLoader values: {values}")
-          providers = [e for e in root.findall("./application/provider") if e.get(android + "name") == "expo.modules.filesystem.FileSystemFileProvider"]
-          if len(providers) != 1 or providers[0].get(android + "authorities") != root.get("package") + ".FileSystemFileProvider" or providers[0].get(android + "exported") != "false" or providers[0].get(android + "grantUriPermissions") != "true":
+          providers = [
+              e for e in root.findall("./application/provider")
+              if e.get(android + "name") == "expo.modules.filesystem.FileSystemFileProvider"
+          ]
+          if (
+              len(providers) != 1
+              or providers[0].get(android + "authorities") != root.get("package") + ".FileSystemFileProvider"
+              or providers[0].get(android + "exported") != "false"
+              or providers[0].get(android + "grantUriPermissions") != "true"
+          ):
               sys.exit("Unexpected Expo FileSystem provider configuration")
           '
           done
+      - name: Smoke test Android release startup on an emulator
+        if: github.event_name == 'pull_request'
+        timeout-minutes: 12
+        working-directory: apps/client/android
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          if [[ ! -w /dev/kvm ]]; then
+            sudo chgrp "$(id -gn)" /dev/kvm
+            sudo chmod g+rw /dev/kvm
+          fi
+          system_image='system-images;android-35;google_apis;x86_64'
+          sdkmanager --install "$system_image" emulator
+          echo no | avdmanager create avd --name stock --package "$system_image" --device pixel_6
+          emulator -avd stock -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -no-snapshot -no-metrics >"$RUNNER_TEMP/emulator.log" 2>&1 &
+          pid=$!
+          cleanup() {
+            if [[ $? -ne 0 ]]; then
+              tail -40 "$RUNNER_TEMP/emulator.log"
+              adb logcat -d -b crash | tail -100
+            fi
+            kill "$pid" || true
+          }
+          trap cleanup EXIT
+          timeout 150 adb wait-for-device
+          for i in {1..100}; do
+            if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then break; fi
+            sleep 2
+          done
+          adb shell input keyevent 82
+          adb install app/build/outputs/apk/release/*.apk
+          adb shell am start -W -n dev.stockcompare.app/.MainActivity
+          for i in {1..15}; do
+            sleep 3
+            adb shell uiautomator dump /sdcard/stock.xml || continue
+            if adb exec-out cat /sdcard/stock.xml | grep -F 'Compare total return' > /dev/null; then
+              echo "Comparison screen rendered on API 35."
+              exit 0
+            fi
+          done
+          adb logcat -d -s ReactNativeJS AndroidRuntime | tail -60
+          exit 1
       - name: Upload compiler cache log
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

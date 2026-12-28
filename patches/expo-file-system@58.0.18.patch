@@ -91,10 +91,12 @@ diff --git a/android/src/main/java/expo/modules/filesystem/FileSystemFileHandle.
 diff --git a/android/src/main/java/expo/modules/filesystem/FileSystemWatcher.kt b/android/src/main/java/expo/modules/filesystem/FileSystemWatcher.kt
 --- a/android/src/main/java/expo/modules/filesystem/FileSystemWatcher.kt
 +++ b/android/src/main/java/expo/modules/filesystem/FileSystemWatcher.kt
-@@ -89,5 +89,5 @@
+@@ -89,6 +89,6 @@
      // UID, which in Expo Go is shared by every experience.
      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
 -    val permissions = appContext.filePermission?.getPathPermissions(context, watchedFile.path)
+-    if (permissions?.contains(FilePermissionService.Permission.READ) != true) {
 +    val permissions = appContext.filePermission.getPathPermissions(context, watchedFile.path)
-     if (permissions?.contains(FilePermissionService.Permission.READ) != true) {
++    if (!permissions.contains(FilePermissionService.Permission.READ)) {
        throw WatcherPermissionException(path)
+     }
