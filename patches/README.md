@@ -32,3 +32,5 @@ See the [review of the Gradle 9.9.4 upgrade](../docs/testing/android-upgrade-rev
 ## iOS header and initializer fixes
 
 The SVG and Gesture Handler patches also define header-only conversion helpers as static inline functions so each translation unit can use them without emitting unused local definitions. The Gesture Handler and Safe Area Context aggregate initializers follow the generated event field order and React Native RectangleEdges layout. When updating either library, compare the native initializers against its codegen specs and check the Release simulator build log. No diagnostic flags are changed.
+
+Expo filesystem session delegates declare nullable errors and optional progress callbacks. The directory interface follows FileSystemManager's Swift String and URL contracts. Reanimated keeps its weak surface presenter nullable. Gesture tracking now snapshots only the touches collected, and SVG text uses owned glyph buffers and reads the first index of the next nonempty run. Verify download progress, touch cancellation and mixed-font text on iOS before rollout.

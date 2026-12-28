@@ -962,3 +962,12 @@ diff --git a/common/cpp/EventEmitter.cpp b/common/cpp/EventEmitter.cpp
 +#endif
  
  namespace expo::EventEmitter {
+diff --git a/ios/Interfaces/FileSystem/EXFileSystemInterface.h b/ios/Interfaces/FileSystem/EXFileSystemInterface.h
+--- a/ios/Interfaces/FileSystem/EXFileSystemInterface.h
++++ b/ios/Interfaces/FileSystem/EXFileSystemInterface.h
+@@ -3,0 +4,2 @@
++
++NS_ASSUME_NONNULL_BEGIN
+@@ -23,0 +26,2 @@
++
++NS_ASSUME_NONNULL_END

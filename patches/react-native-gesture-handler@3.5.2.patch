@@ -130,3 +130,94 @@ diff --git a/apple/RNGestureHandlerManager.mm b/apple/RNGestureHandlerManager.mm
 -        .eventType = static_cast<int>(handler.pointerTracker.eventType),
 -        .changedTouches = {},
 -        .allTouches = {},
+diff --git a/apple/RNGestureHandlerPointerTracker.mm b/apple/RNGestureHandlerPointerTracker.mm
+--- a/apple/RNGestureHandlerPointerTracker.mm
++++ b/apple/RNGestureHandlerPointerTracker.mm
+@@ -109,2 +109 @@
+-  NSDictionary *data[registeredTouches];
+-  int nextIndex = 0;
++  NSMutableArray<NSDictionary *> *data = [NSMutableArray arrayWithCapacity:registeredTouches];
+@@ -115,5 +114,5 @@
+-      data[nextIndex++] = [self extractPointerData:i forTouch:touch];
+-    }
+-  }
+-
+-  _allPointersData = [[NSArray alloc] initWithObjects:data count:registeredTouches];
++      [data addObject:[self extractPointerData:i forTouch:touch]];
++    }
++  }
++
++  _allPointersData = [data copy];
+@@ -130,2 +129 @@
+-  NSDictionary *data[touches.count];
+-  int changedCount = 0;
++  NSMutableArray<NSDictionary *> *data = [NSMutableArray arrayWithCapacity:touches.count];
+@@ -142,8 +140,8 @@
+-    data[changedCount++] = [self extractPointerData:index forTouch:touch];
+-  }
+-
+-  if (changedCount == 0) {
+-    return;
+-  }
+-
+-  _changedPointersData = [[NSArray alloc] initWithObjects:data count:changedCount];
++    [data addObject:[self extractPointerData:index forTouch:touch]];
++  }
++
++  if (data.count == 0) {
++    return;
++  }
++
++  _changedPointersData = [data copy];
+@@ -163,2 +161 @@
+-  NSDictionary *data[touches.count];
+-  int changedCount = 0;
++  NSMutableArray<NSDictionary *> *data = [NSMutableArray arrayWithCapacity:touches.count];
+@@ -180,8 +177,8 @@
+-    data[changedCount++] = [self extractPointerData:index forTouch:touch];
+-  }
+-
+-  if (changedCount == 0) {
+-    return;
+-  }
+-
+-  _changedPointersData = [[NSArray alloc] initWithObjects:data count:changedCount];
++    [data addObject:[self extractPointerData:index forTouch:touch]];
++  }
++
++  if (data.count == 0) {
++    return;
++  }
++
++  _changedPointersData = [data copy];
+@@ -215,2 +212 @@
+-  NSDictionary *data[touches.count];
+-  int changedCount = 0;
++  NSMutableArray<NSDictionary *> *data = [NSMutableArray arrayWithCapacity:touches.count];
+@@ -227,8 +223,8 @@
+-    data[changedCount++] = [self extractPointerData:index forTouch:touch];
+-  }
+-
+-  if (changedCount == 0) {
+-    return;
+-  }
+-
+-  _changedPointersData = [[NSArray alloc] initWithObjects:data count:changedCount];
++    [data addObject:[self extractPointerData:index forTouch:touch]];
++  }
++
++  if (data.count == 0) {
++    return;
++  }
++
++  _changedPointersData = [data copy];
+@@ -274,2 +270 @@
+-    int nextIndex = 0;
+-    NSDictionary *data[registeredTouches];
++    NSMutableArray<NSDictionary *> *data = [NSMutableArray arrayWithCapacity:registeredTouches];
+@@ -280 +275 @@
+-        data[nextIndex++] = [self extractPointerData:i forTouch:touch];
++        [data addObject:[self extractPointerData:i forTouch:touch]];
+@@ -286 +281 @@
+-    _changedPointersData = [[NSArray alloc] initWithObjects:data count:registeredTouches];
++    _changedPointersData = [data copy];

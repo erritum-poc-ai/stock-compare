@@ -290,3 +290,15 @@ diff --git a/android/src/main/java/com/swmansion/reanimated/sensor/ReanimatedSen
 +            context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
          this.interval = if (interval == -1) DEFAULT_INTERVAL else interval
      }
+diff --git a/apple/reanimated/apple/REANodesManager.h b/apple/reanimated/apple/REANodesManager.h
+--- a/apple/reanimated/apple/REANodesManager.h
++++ b/apple/reanimated/apple/REANodesManager.h
+@@ -4,0 +5,2 @@
++
++NS_ASSUME_NONNULL_BEGIN
+@@ -13 +15 @@
+-@property (weak) RCTSurfacePresenter *surfacePresenter;
++@property (weak, nullable) RCTSurfacePresenter *surfacePresenter;
+@@ -25,0 +28,2 @@
++
++NS_ASSUME_NONNULL_END

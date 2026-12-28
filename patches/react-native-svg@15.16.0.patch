@@ -1652,3 +1652,39 @@ diff --git a/apple/Utils/RNSVGFabricConversions.h b/apple/Utils/RNSVGFabricConve
 @@ -246 +246 @@
 -static RNSVGVBMOS intToRNSVGVBMOS(int value)
 +static inline RNSVGVBMOS intToRNSVGVBMOS(int value)
+diff --git a/apple/Text/RNSVGTSpan.mm b/apple/Text/RNSVGTSpan.mm
+--- a/apple/Text/RNSVGTSpan.mm
++++ b/apple/Text/RNSVGTSpan.mm
+@@ -7,0 +8 @@
++#include <vector>
+@@ -935,3 +936,6 @@
+-    CFIndex indices[runGlyphCount];
+-    CGSize advances[runGlyphCount];
+-    CGGlyph glyphs[runGlyphCount];
++    if (runGlyphCount == 0) {
++      continue;
++    }
++    std::vector<CFIndex> indices(runGlyphCount);
++    std::vector<CGSize> advances(runGlyphCount);
++    std::vector<CGGlyph> glyphs(runGlyphCount);
+@@ -940,2 +944,2 @@
+-    CTRunGetGlyphs(run, CFRangeMake(0, 0), glyphs);
+-    CTRunGetStringIndices(run, CFRangeMake(0, 0), indices);
++    CTRunGetGlyphs(run, CFRangeMake(0, 0), glyphs.data());
++    CTRunGetStringIndices(run, CFRangeMake(0, 0), indices.data());
+@@ -943 +947 @@
+-    CTFontGetAdvancesForGlyphs(runFont, kCTFontOrientationHorizontal, glyphs, advances, runGlyphCount);
++    CTFontGetAdvancesForGlyphs(runFont, kCTFontOrientationHorizontal, glyphs.data(), advances.data(), runGlyphCount);
+@@ -945,6 +949,6 @@
+-    if (ri + 1 < runEnd) {
+-      CTRunRef nextRun = (CTRunRef)CFArrayGetValueAtIndex(runs, ri + 1);
+-      CFIndex nextRunGlyphCount = CTRunGetGlyphCount(nextRun);
+-      CFIndex nextIndices[nextRunGlyphCount];
+-      CTRunGetStringIndices(nextRun, CFRangeMake(0, 0), nextIndices);
+-      nextOrEndRunIndex = nextIndices[0];
++    for (CFIndex next = ri + 1; next < runEnd; ++next) {
++      CTRunRef nextRun = (CTRunRef)CFArrayGetValueAtIndex(runs, next);
++      if (CTRunGetGlyphCount(nextRun) > 0) {
++        CTRunGetStringIndices(nextRun, CFRangeMake(0, 1), &nextOrEndRunIndex);
++        break;
++      }
