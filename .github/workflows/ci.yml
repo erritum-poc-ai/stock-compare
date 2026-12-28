@@ -286,7 +286,14 @@ jobs:
             abi_flag=
           fi
           # The generated 512 MiB metaspace limit was exhausted during release builds.
-          gradle --no-daemon --build-cache --parallel --warning-mode all \
+          cat > "$RUNNER_TEMP/diagnostics.gradle" <<'GRADLE'
+          gradle.beforeProject { p ->
+            p.tasks.withType(JavaCompile).configureEach {
+              options.compilerArgs.addAll(['-Xlint:deprecation', '-Xlint:unchecked'])
+            }
+          }
+          GRADLE
+          gradle --no-daemon --build-cache --parallel --warning-mode all -Dorg.gradle.deprecation.trace=true --init-script "$RUNNER_TEMP/diagnostics.gradle" \
             -Dorg.gradle.jvmargs="-Xmx2g -XX:MaxMetaspaceSize=1g" \
             -Pandroid.kotlinVersion="$CI_KOTLIN_VERSION" \
             --init-script "$GITHUB_WORKSPACE/scripts/ci/android-plugins.gradle" \
