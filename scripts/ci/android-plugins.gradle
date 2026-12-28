@@ -1,13 +1,34 @@
+import groovy.json.JsonSlurper
+
+// Identify composite builds by their owning npm package, even after a directory rename.
+def ownerOf = { File dir ->
+    while (dir != null) {
+        def manifest = new File(dir, 'package.json')
+        if (manifest.isFile()) return new JsonSlurper().parse(manifest).name
+        dir = dir.parentFile
+    }
+}
+def reactPlugin = '@react-native/gradle-plugin'
+def expoPlugins = ['expo-modules-autolinking', 'expo-modules-core']
+def expected = expoPlugins + [reactPlugin]
+def verify = { label, actual, wanted ->
+    if (actual != wanted) {
+        throw new GradleException("$label expected $wanted, found $actual. Review CI tool versions and scripts/ci/android-plugins.gradle (patches/README.md).")
+    }
+}
+
 // Gradle 9.9 embeds Kotlin 2.4 metadata, which the Kotlin 2.2 compilers in
 // React Native 0.88 and Expo SDK 58 cannot read. Scope the upgrade to their builds.
 gradle.beforeSettings { settings ->
     def compiler = settings.providers.gradleProperty('android.kotlinVersion').get()
-    if (settings.settingsDir.name == 'gradle-plugin') {
+    def packageName = ownerOf(settings.settingsDir)
+    if (packageName == reactPlugin) {
         // React Native resolves the same alias in the root and each subproject.
         settings.dependencyResolutionManagement.versionCatalogs.maybeCreate('libs').version('kotlin', compiler)
-    } else if (settings.settingsDir.name in ['expo-gradle-plugin', 'expo-module-gradle-plugin']) {
+    } else if (packageName in expoPlugins) {
         settings.pluginManagement.resolutionStrategy.eachPlugin {
-            if (requested.id.id == 'org.jetbrains.kotlin.jvm' && requested.version?.startsWith('2.2.')) {
+            if (requested.id.id == 'org.jetbrains.kotlin.jvm' && requested.version != null && requested.version != compiler) {
+                if (!requested.version.startsWith('2.2.')) verify("$packageName Kotlin plugin", requested.version, compiler)
                 useVersion(compiler)
             }
         }
@@ -25,5 +46,35 @@ gradle.beforeProject { project ->
     if (gradle.parent == null && project == project.rootProject) {
         def agp = project.providers.environmentVariable('CI_AGP_VERSION').get()
         project.buildscript.dependencies.add('classpath', "com.android.tools.build:gradle:$agp")
+    }
+}
+
+// Inspect selected versions during configuration, before compiling native sources.
+// The included builds intentionally compile against their own AGP APIs.
+gradle.projectsEvaluated {
+    def root = gradle.rootProject
+    def packageName = ownerOf(root.projectDir)
+    if (gradle.parent != null && !(packageName in expected)) return
+
+    def modules = root.buildscript.configurations.classpath.incoming.resolutionResult.allComponents
+        .collect { it.moduleVersion }.findAll { it != null }
+    def selected = { group, name ->
+        modules.find { it.group == group && it.name == name }?.version
+    }
+    def env = root.providers
+    verify("$packageName Gradle", gradle.gradleVersion, env.environmentVariable('CI_GRADLE_VERSION').get())
+    verify("$packageName Kotlin", selected('org.jetbrains.kotlin', 'kotlin-gradle-plugin'),
+        env.environmentVariable('CI_KOTLIN_VERSION').get())
+    if (gradle.parent == null) {
+        verify('App AGP', selected('com.android.tools.build', 'gradle'),
+            env.environmentVariable('CI_AGP_VERSION').get())
+        def owners = gradle.includedBuilds.collect { ownerOf(it.projectDir) }
+        expected.each { name -> verify("Included builds for $name", owners.count(name), 1) }
+    } else {
+        def plugins = root.allprojects.findAll { it.plugins.hasPlugin('org.jetbrains.kotlin.jvm') }
+        if (!plugins) throw new GradleException("No Kotlin JVM projects found in $packageName")
+        plugins.each { p ->
+            verify("$packageName ${p.path} Java target", p.extensions.getByType(JavaPluginExtension).targetCompatibility, JavaVersion.VERSION_11)
+        }
     }
 }

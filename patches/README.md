@@ -19,3 +19,12 @@ Review the whole Android job with Gradle warnings and Java lint enabled. Check h
 ## Upgrades
 
 Check upstream sources and remove resolved hunks and obsolete entries from `patchedDependencies`. Regenerate the lockfile with the pinned pnpm version, verify a clean frozen install and rerun both emulator profiles. Both container builds need the patch directory during installation. Keep pnpm store names short enough that Android Prefab does not parse a patch hash as an option.
+
+### Upgrade checklist
+
+1. Run `pnpm install --frozen-lockfile` from a clean checkout and `node scripts/ci/android-patches.ts`. The Android job checks the installed client graph against the workspace patch map and both container recipes before prebuild. Never widen a patch selector to make an upgrade pass.
+2. Run `pnpm test` and `(cd apps/client && pnpm exec expo prebuild --platform android --no-install)`. Tests read the installed Expo template. For a changed template, compare the generated files to the new upstream defaults. Prefer deleting a transform when upstream provides the desired behavior. Otherwise update its input and output checks and add a failing fixture first.
+3. For each changed dependency, compare the old patch with the new sources. Remove the old file and workspace entry. For outstanding changes use `pnpm patch <package>@<new-version>`, port only the remaining hunks and run `pnpm patch-commit <edit-directory>`. Review the resulting selector, diff and lockfile. Repeat the clean checks. Keep Core and FileSystem compatible as a pair.
+4. Change CI tool pins together when required. The Gradle init script checks the selected classpaths and included plugin Java targets during configuration. Review the Android PR job (ARM64), package assertions and both container jobs. For toolchain, SDK or native patch upgrades also dispatch **CI** twice on the branch with **android_smoke** set to **28** and **35**. Review the Android job even if a different job fails. These manual x86-64 probes supplement the release build.
+
+See the [review of the Gradle 9.9.4 upgrade](../docs/testing/android-upgrade-review.md) for the failures behind these checks.
