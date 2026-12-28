@@ -253,6 +253,8 @@ jobs:
           # Per-compile command lines and results, uploaded so cache misses can be diagnosed.
           echo "CCACHE_LOGFILE=$RUNNER_TEMP/ccache-android.log" >> "$GITHUB_ENV"
       - run: pnpm install --frozen-lockfile
+      - name: Check installed Android patches and container inputs
+        run: node scripts/ci/android-patches.ts
       - name: Generate Android project
         id: android-project
         working-directory: apps/client

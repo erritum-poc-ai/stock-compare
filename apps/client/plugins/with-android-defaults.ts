@@ -8,6 +8,8 @@ import {
   withProjectBuildGradle,
 } from 'expo/config-plugins';
 
+import { gradleProperties, appGradle, projectGradle, mainActivity } from './android-templates.ts';
+
 // SDK 58's template opts out of AGP 9's defaults and applies a second Kotlin plugin.
 const withAndroidDefaults: ConfigPlugin = (config) => {
   // Expo requires SoLoader enabled. Resolve the conflicting library manifests at app level.
@@ -27,54 +29,19 @@ const withAndroidDefaults: ConfigPlugin = (config) => {
     return mod;
   });
   config = withGradleProperties(config, (mod) => {
-    mod.modResults = mod.modResults.filter(
-      (entry) =>
-        entry.type !== 'property' ||
-        !['android.builtInKotlin', 'android.newDsl', 'expo.core.buildFromSource'].includes(
-          entry.key,
-        ),
-    );
-    // The Kotlin and C++ buffer bindings must be built from the same sources.
-    mod.modResults.push({ type: 'property', key: 'expo.core.buildFromSource', value: 'true' });
+    mod.modResults = gradleProperties(mod.modResults);
     return mod;
   });
   config = withProjectBuildGradle(config, (mod) => {
-    mod.modResults.contents = mod.modResults.contents.replace(
-      "url 'https://www.jitpack.io'",
-      "url = 'https://www.jitpack.io'",
-    );
+    mod.modResults.contents = projectGradle(mod.modResults.contents);
     return mod;
   });
   config = withAppBuildGradle(config, (mod) => {
-    mod.modResults.contents = mod.modResults.contents.replace(
-      /^apply plugin: ["']org\.jetbrains\.kotlin\.android["']\r?\n/m,
-      '',
-    );
-    // Use Gradle's tracked process API for the SDK 58 template's Node lookups.
-    mod.modResults.contents = mod.modResults.contents
-      .replace(
-        /(\["node", [^\n]+?\])\.execute\(null, rootDir\)\.text/g,
-        'providers.exec { workingDir(rootDir); commandLine($1) }.standardOutput.asText.get()',
-      )
-      .replace(
-        /^( +)(ndkVersion|namespace|signingConfig|shrinkResources|crunchPngs|useLegacyPackaging|ignoreAssetsPattern) (?![= ])/gm,
-        '$1$2 = ',
-      );
+    mod.modResults.contents = appGradle(mod.modResults.contents);
     return mod;
   });
-
-  // React Native 0.88's two-argument constructor always enables Fabric.
   return withMainActivity(config, (mod) => {
-    mod.modResults.contents = mod.modResults.contents
-      .replace(
-        /(DefaultReactActivityDelegate\(\s*this,\s*mainComponentName),\s*fabricEnabled\s*\)/,
-        '$1)',
-      )
-      .replace(
-        'import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnabled\n',
-        '',
-      )
-      .replace(' with a single boolean flags [fabricEnabled]', '');
+    mod.modResults.contents = mainActivity(mod.modResults.contents);
     return mod;
   });
 };
