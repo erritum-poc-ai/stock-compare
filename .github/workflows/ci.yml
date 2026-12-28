@@ -282,7 +282,7 @@ jobs:
         run: |
           cat >src/app/index.tsx <<'PROBE'
           import { requireNativeModule } from 'expo';
-          import { useEffect, useState } from 'react';
+          import { useEffect, useRef, useState } from 'react';
           import { Text, View } from 'react-native';
           import Svg, { Circle, Defs, FeGaussianBlur, Filter, G } from 'react-native-svg';
           import CompareScreen from '../CompareScreen';
@@ -305,13 +305,23 @@ jobs:
           }
 
           export default function Smoke() {
+            const svg = useRef(null);
             const [status, setStatus] = useState('Checking native modules');
             useEffect(() => {
-              testBridge().then(() => setStatus('Bridge verified'), error => setStatus('Bridge failed ' + error));
+              const png = new Promise((resolve, reject) => {
+                requestAnimationFrame(() => svg.current.toDataURL(data => {
+                  if (data.startsWith('iVBORw0KGgo')) resolve();
+                  else reject(Error('SVG did not produce a PNG'));
+                }));
+              });
+              Promise.all([testBridge(), png]).then(
+                () => setStatus('Bridge verified'),
+                error => setStatus('Bridge failed ' + error),
+              );
             }, []);
             return <View style={{flex: 1}}>
               <Text style={{marginTop: 52}}>{status}</Text>
-              <Svg width={64} height={64} viewBox="0 0 32 32">
+              <Svg ref={svg} width={64} height={64} viewBox="0 0 32 32">
                 <Defs><Filter id="blur"><FeGaussianBlur stdDeviation={1} /></Filter></Defs>
                 <G opacity={0.7} transform="translate(2 2)">
                   <Circle cx={14} cy={14} r={8} fill="#2266cc" filter="url(#blur)" />
@@ -375,6 +385,8 @@ jobs:
           done
       - name: Smoke test Android release startup on an emulator
         if: github.event_name == 'pull_request'
+        env:
+          TEST_API: "28"
         timeout-minutes: 12
         working-directory: apps/client/android
         run: |
@@ -391,8 +403,8 @@ jobs:
             sudo chgrp "$(id -gn)" /dev/kvm
             sudo chmod g+rw /dev/kvm
           fi
-          system_image='system-images;android-35;google_apis;x86_64'
-          sdkmanager --sdk_root="$ANDROID_HOME" --install "$system_image" emulator
+          system_image="system-images;android-$TEST_API;google_apis;x86_64"
+          android --sdk="$ANDROID_HOME" sdk install --no-downgrade "$system_image" emulator
           echo no | avdmanager create avd --name stock --package "$system_image" --device pixel_6 --path "$ANDROID_AVD_HOME/stock.avd"
           avdmanager list avd
           emulator -list-avds | grep -Fx stock
@@ -403,7 +415,8 @@ jobs:
               tail -40 "$RUNNER_TEMP/emulator.log"
               timeout 10 adb logcat -d -b crash | tail -100
             fi
-            kill "$pid" || true
+            timeout 10 adb emu kill || kill "$pid" || true
+            wait "$pid" || true
           }
           trap cleanup EXIT
           timeout 150 adb wait-for-device
@@ -412,6 +425,9 @@ jobs:
             sleep 2
           done
           adb shell input keyevent 82
+          if [[ "$TEST_API" == 28 ]]; then
+            adb shell cmd overlay enable com.android.internal.display.cutout.emulation.tall
+          fi
           adb install app/build/outputs/apk/release/*.apk
           adb shell am start -W -n dev.stockcompare.app/.MainActivity
           for i in {1..15}; do
@@ -423,7 +439,7 @@ jobs:
               exit 1
             fi
             if grep -q 'Compare total return' "$RUNNER_TEMP/screen.xml" && grep -q 'Bridge verified' "$RUNNER_TEMP/screen.xml"; then
-              echo "Binary writes, string write and comparison screen verified on API 35."
+              echo "Binary writes, string write, SVG export and comparison screen verified on API $TEST_API."
               exit 0
             fi
           done
