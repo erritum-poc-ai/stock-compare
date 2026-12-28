@@ -1,0 +1,50 @@
+diff --git a/scripts/get-app-config-android.gradle b/scripts/get-app-config-android.gradle
+--- a/scripts/get-app-config-android.gradle
++++ b/scripts/get-app-config-android.gradle
+@@ -12,12 +12,12 @@
+ def nodeExecutableAndArgs = config.nodeExecutableAndArgs ?: ["node"]
+ 
+-afterEvaluate {
++project.with {
+   def expoGradleExtension = gradle.extensions.findByName("expoGradle")
+   def customProjectRoot = expoGradleExtension?.projectRoot
+   def projectRoot = file("${customProjectRoot ?: rootProject.projectDir}")
+ 
+-  project.android.libraryVariants.all { variant ->
+-    def assetsDir = file("$buildDir/generated/assets/expo-constants/${variant.name}")
+-    def configMode = variant.buildType.name == "debug" || variant.buildType.name == "debugOptimized" ? "development" : "production"
++  project.androidComponents.onVariants(project.androidComponents.selector().all()) { variant ->
++    def assetsDir = file("${project.layout.buildDirectory.get().asFile}/generated/assets/expo-constants/${variant.name}")
++    def configMode = variant.buildType == "debug" || variant.buildType == "debugOptimized" ? "development" : "production"
+ 
+     def createConfigTask = tasks.register("create${variant.name.capitalize()}ExpoConfig", Exec) {
+@@ -47,11 +47,11 @@
+ 
+     // Generate app.config at preBuild
+-    variant.preBuildProvider.configure { it.dependsOn(createConfigTask) }
++    variant.lifecycleTasks.registerPreBuild(createConfigTask)
+ 
+     // Add generated assetsDir into assets.srcDirs
+-    project.android.sourceSets.maybeCreate(variant.name).assets.srcDirs += assetsDir
++    variant.sources.assets.addStaticSourceDirectory(assetsDir.absolutePath)
+   }
+ 
+-  def fingerprintAssetsDir = file("$buildDir/generated/assets/expo-constants-fingerprint")
++  def fingerprintAssetsDir = file("${project.layout.buildDirectory.get().asFile}/generated/assets/expo-constants-fingerprint")
+ 
+   def createFingerprintTask = tasks.register('createExpoFingerprint', Exec) {
+@@ -76,10 +76,10 @@
+   }
+ 
+-  project.android.libraryVariants.all { variant ->
+-    if (!variant.buildType.debuggable) {
++  project.androidComponents.onVariants(project.androidComponents.selector().all()) { variant ->
++    if (!variant.debuggable) {
+       return
+     }
+-    variant.preBuildProvider.configure { it.dependsOn(createFingerprintTask) }
+-    project.android.sourceSets.maybeCreate(variant.buildType.name).assets.srcDirs += fingerprintAssetsDir
++    variant.lifecycleTasks.registerPreBuild(createFingerprintTask)
++    variant.sources.assets.addStaticSourceDirectory(fingerprintAssetsDir.absolutePath)
+   }
+ }

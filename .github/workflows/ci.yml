@@ -286,12 +286,19 @@ jobs:
             abi_flag=
           fi
           # The generated 512 MiB metaspace limit was exhausted during release builds.
-          gradle --no-daemon --build-cache --parallel \
+          gradle --no-daemon --build-cache --parallel --warning-mode all \
             -Dorg.gradle.jvmargs="-Xmx2g -XX:MaxMetaspaceSize=1g" \
             -Pandroid.kotlinVersion="$CI_KOTLIN_VERSION" \
             --init-script "$GITHUB_WORKSPACE/scripts/ci/android-plugins.gradle" \
             :app:assembleRelease $abi_flag
           ccache --show-stats --verbose
+      - name: Verify bundled Expo configuration
+        working-directory: apps/client/android
+        run: |
+          set -euo pipefail
+          for apk in app/build/outputs/apk/release/*.apk; do
+            unzip -p "$apk" assets/app.config | jq -e '.slug == "stock-compare"'
+          done
       - name: Upload compiler cache log
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
