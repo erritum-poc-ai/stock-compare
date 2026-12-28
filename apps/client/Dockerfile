@@ -3,12 +3,12 @@
 # Multi-stage build for the static Expo web export served via unprivileged nginx.
 # The bundle calls the API on its own origin; nginx proxies /v1/ to API_UPSTREAM.
 
-FROM node:26.14.0-bookworm-slim AS build
+FROM node:26.15.1-bookworm-slim AS build
 WORKDIR /app
 
 ENV EXPO_NO_TELEMETRY=1
 
-RUN npm install --global pnpm@12.29.0
+RUN npm install --global pnpm@12.31.0
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json ./
 COPY apps/client/package.json apps/client/package.json
@@ -25,6 +25,7 @@ ENV EXPO_PUBLIC_API_URL=same-origin
 RUN pnpm build:web
 
 FROM nginxinc/nginx-unprivileged:1.30.6-alpine AS runtime
+USER nginx
 
 ENV API_UPSTREAM=http://127.0.0.1:3000 \
     PUBLIC_PREVIEW=off
