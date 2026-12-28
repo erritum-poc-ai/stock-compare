@@ -1,0 +1,102 @@
+diff --git a/android/src/main/AndroidManifest.xml b/android/src/main/AndroidManifest.xml
+--- a/android/src/main/AndroidManifest.xml
++++ b/android/src/main/AndroidManifest.xml
+@@ -1,8 +1,8 @@
+-<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
++<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+     <uses-permission android:name="android.permission.INTERNET"/>
+     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+     <application>
+-        <provider tools:replace="android:authorities" android:name=".FileSystemFileProvider" android:authorities="${applicationId}.FileSystemFileProvider" android:exported="false" android:grantUriPermissions="true">
++        <provider android:name=".FileSystemFileProvider" android:authorities="${applicationId}.FileSystemFileProvider" android:exported="false" android:grantUriPermissions="true">
+             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_system_provider_paths" />
+         </provider>
+diff --git a/android/src/main/java/expo/modules/filesystem/FileSystemModule.kt b/android/src/main/java/expo/modules/filesystem/FileSystemModule.kt
+--- a/android/src/main/java/expo/modules/filesystem/FileSystemModule.kt
++++ b/android/src/main/java/expo/modules/filesystem/FileSystemModule.kt
+@@ -12,5 +12,5 @@
+ import expo.modules.kotlin.exception.Exceptions
+ import expo.modules.kotlin.functions.Coroutine
+-import expo.modules.kotlin.jni.NativeArrayBuffer
++import expo.modules.kotlin.jni.ArrayBuffer
+ import expo.modules.kotlin.modules.Module
+ import expo.modules.kotlin.modules.ModuleDefinition
+@@ -37,5 +37,5 @@
+   private fun writeToFile(
+     file: FileSystemFile,
+-    content: Either<String, NativeArrayBuffer>,
++    content: Either<String, ArrayBuffer>,
+     options: WriteOptions?
+   ) {
+@@ -49,6 +49,6 @@
+         }
+       }
+-    } else if (content.`is`(NativeArrayBuffer::class)) {
+-      content.get(NativeArrayBuffer::class).let {
++    } else if (content.`is`(ArrayBuffer::class)) {
++      content.get(ArrayBuffer::class).let {
+         file.write(it, append)
+       }
+@@ -186,5 +186,5 @@
+       }
+ 
+-      AsyncFunction("write") Coroutine { file: FileSystemFile, content: Either<String, NativeArrayBuffer>, options: WriteOptions? ->
++      AsyncFunction("write") Coroutine { file: FileSystemFile, content: Either<String, ArrayBuffer>, options: WriteOptions? ->
+         withContext(Dispatchers.IO) {
+           writeToFile(file, content, options)
+@@ -192,5 +192,5 @@
+       }
+ 
+-      Function("writeSync") { file: FileSystemFile, content: Either<String, NativeArrayBuffer>, options: WriteOptions? ->
++      Function("writeSync") { file: FileSystemFile, content: Either<String, ArrayBuffer>, options: WriteOptions? ->
+         writeToFile(file, content, options)
+       }
+diff --git a/android/src/main/java/expo/modules/filesystem/FileSystemFile.kt b/android/src/main/java/expo/modules/filesystem/FileSystemFile.kt
+--- a/android/src/main/java/expo/modules/filesystem/FileSystemFile.kt
++++ b/android/src/main/java/expo/modules/filesystem/FileSystemFile.kt
+@@ -7,5 +7,5 @@
+ import expo.modules.filesystem.unifiedfile.SAFDocumentFile
+ import expo.modules.kotlin.exception.Exceptions
+-import expo.modules.kotlin.jni.NativeArrayBuffer
++import expo.modules.kotlin.jni.ArrayBuffer
+ import expo.modules.kotlin.services.FilePermissionService
+ import java.io.FileOutputStream
+@@ -104,5 +104,5 @@
+   }
+ 
+-  fun write(content: NativeArrayBuffer, append: Boolean = false) {
++  fun write(content: ArrayBuffer, append: Boolean = false) {
+     validateType()
+     validatePermission(FilePermissionService.Permission.WRITE)
+diff --git a/android/build.gradle b/android/build.gradle
+--- a/android/build.gradle
++++ b/android/build.gradle
+@@ -8,5 +8,5 @@
+ 
+ android {
+-  namespace "expo.modules.filesystem"
++  namespace = "expo.modules.filesystem"
+   defaultConfig {
+     versionCode 30
+diff --git a/android/src/main/java/expo/modules/filesystem/FileSystemFileHandle.kt b/android/src/main/java/expo/modules/filesystem/FileSystemFileHandle.kt
+--- a/android/src/main/java/expo/modules/filesystem/FileSystemFileHandle.kt
++++ b/android/src/main/java/expo/modules/filesystem/FileSystemFileHandle.kt
+@@ -89,5 +89,4 @@
+         FileMode.READ -> FileInputStream(pfd.fileDescriptor).channel
+         FileMode.WRITE, FileMode.APPEND, FileMode.TRUNCATE -> FileOutputStream(pfd.fileDescriptor).channel
+-        else -> throw Exceptions.IllegalArgument("Unsupported file mode: '$mode'")
+       }
+ 
+diff --git a/android/src/main/java/expo/modules/filesystem/FileSystemWatcher.kt b/android/src/main/java/expo/modules/filesystem/FileSystemWatcher.kt
+--- a/android/src/main/java/expo/modules/filesystem/FileSystemWatcher.kt
++++ b/android/src/main/java/expo/modules/filesystem/FileSystemWatcher.kt
+@@ -89,6 +89,6 @@
+     // UID, which in Expo Go is shared by every experience.
+     val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
+-    val permissions = appContext.filePermission?.getPathPermissions(context, watchedFile.path)
+-    if (permissions?.contains(FilePermissionService.Permission.READ) != true) {
++    val permissions = appContext.filePermission.getPathPermissions(context, watchedFile.path)
++    if (!permissions.contains(FilePermissionService.Permission.READ)) {
+       throw WatcherPermissionException(path)
+     }

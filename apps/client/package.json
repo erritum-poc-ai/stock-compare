@@ -3,6 +3,15 @@
   "version": "0.1.0",
   "private": true,
   "main": "expo-router/entry",
+  "expo": {
+    "autolinking": {
+      "android": {
+        "buildFromSource": [
+          "expo-file-system"
+        ]
+      }
+    }
+  },
   "scripts": {
     "start": "expo start",
     "web": "expo start --web",
