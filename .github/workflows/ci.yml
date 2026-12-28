@@ -204,6 +204,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
+      CI_GRADLE_VERSION: '9.9.4'
       CCACHE_MAXSIZE: 2G
       # react-native-worklets builds with precompiled headers; without this sloppiness ccache
       # refuses those calls ("could not use precompiled header", 740 of 1,328 calls in CI).
@@ -258,6 +259,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
+          gradle-version: ${{ env.CI_GRADLE_VERSION }}
           cache-disabled: true
           add-job-summary: on-failure
       # Use a fresh key for task outputs. The former basic provider cached the same two paths.
@@ -268,7 +270,7 @@ jobs:
           path: |
             ${{ env.GRADLE_USER_HOME }}/caches
             ${{ env.GRADLE_USER_HOME }}/wrapper
-          key: gradle-tasks-v1-${{ steps.compiler.outputs.cache-primary-key }}
+          key: gradle-tasks-v1-${{ steps.compiler.outputs.cache-primary-key }}-${{ env.CI_GRADLE_VERSION }}
           restore-keys: |
             gradle-tasks-v1-ccache-android-v2-
             setup-java-Linux-x64-gradle-
@@ -282,7 +284,9 @@ jobs:
           else
             abi_flag=
           fi
-          bash ./gradlew --no-daemon --build-cache --parallel :app:assembleRelease $abi_flag
+          gradle --no-daemon --build-cache --parallel \
+            --init-script "$GITHUB_WORKSPACE/scripts/ci/android-plugins.gradle" \
+            :app:assembleRelease $abi_flag
           ccache --show-stats --verbose
       - name: Upload compiler cache log
         if: ${{ !cancelled() }}
