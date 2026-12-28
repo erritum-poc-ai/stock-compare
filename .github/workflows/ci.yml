@@ -50,6 +50,10 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
+          # Parallel jobs must not reserve the same pnpm cache on a lockfile change.
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            scripts/ci/native-build-scope.ts
       - name: Decide whether native builds are needed
         id: classify
         env:
@@ -130,6 +134,10 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
+          # Parallel jobs must not reserve the same pnpm cache on a lockfile change.
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            package.json
       - name: Install locked dependencies
         id: install
         run: pnpm install --frozen-lockfile
