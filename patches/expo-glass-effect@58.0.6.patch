@@ -4,9 +4,9 @@ diff --git a/ios/GlassEffectModule.swift b/ios/GlassEffectModule.swift
 @@ -3,0 +4,6 @@
 +
 +// This runtime probe also runs on early iOS 26 builds where the
-+// Objective-C factory can be missing. Do not instantiate it to probe.
++// selector may be missing. Only its name is needed for the class probe.
 +@objc protocol GlassEffectFactory {
-+  @objc(effectWithStyle:) static func effect(withStyle style: Int) -> NSObject
++  @objc(effectWithStyle:) func effect(withStyle style: Int) -> NSObject
 +}
 @@ -33 +39 @@
 -        let respondsToSelector = glassEffectClass.responds(to: Selector(("effectWithStyle:")))
