@@ -8,7 +8,7 @@ WORKDIR /app
 
 ENV EXPO_NO_TELEMETRY=1
 
-RUN npm install --global pnpm@12.31.0
+RUN npm install --global --allow-scripts=pnpm pnpm@12.31.0
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json ./
 COPY apps/client/package.json apps/client/package.json
