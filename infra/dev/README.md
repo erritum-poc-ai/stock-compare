@@ -6,6 +6,20 @@ Owner-only deployment in `australiaeast` (`rg-stock-compare-dev-aue`) designed f
 - **API:** internal ingress only, 0 to 1 replicas (preserves the in-memory request budget). When `tiingo_secret_enabled = true`, reads `TIINGO_API_TOKEN` from Key Vault via the user-assigned managed identity.
 - **Not managed here:** resource group, Entra pipeline identities and roles, the sign-in app registration, `Key Vault Secrets User` role assignment, secret values, and the budget.
 
+## Dev vault risk decision — 28 December 2026
+
+The owner accepts the network exposure of the existing dedicated dev vault to avoid new infrastructure charges. Azure accepts connections from all networks. Access to secret values still requires authentication and authorization. A compromised authorized identity could use the public endpoint from elsewhere. This finding remains open as an accepted risk. Keep scanner results visible. Reassess before additional users, production workloads, additional secrets, new network capacity or any suspected compromise.
+
+Keep the existing live API reference enabled. Leave the firewall and network migration proposals (#89 and #91) unapplied. This environment has no attached subnet. A deny rule could interrupt refresh. Do not remove the API reference to work around this. The vault uses Azure RBAC, purge protection, soft delete and a Terraform destroy guard while the resource block remains present. Keep the vault dedicated to the one app secret because the API identity can read all secrets at vault scope.
+
+### Access review without new services
+
+From this directory, run `python3 review_vault.py` with Azure CLI signed into the approved subscription and read access to the vault, identity and role assignments. It reads management metadata only and prints counts. Exit 1 indicates incomplete evidence. Exit 2 flags a protection or app assignment mismatch. Exit 0 covers only the checked settings and visible direct and inherited assignments to the API principal. Counts at the two scopes overlap. A count of other grants is a review queue, not evidence of excessive access.
+
+- Inspect **Access control (IAM)** privately at vault, secret and parent scopes. Verify the API identity has only Key Vault Secrets User at vault scope. Check effective group memberships, custom roles, eligible assignments, broad administration rights and who can attach the identity. Confirm the web and pipeline identities cannot read secrets. Remove temporary writer access once its purpose ends, after verifying the principal and impact. Never revoke an inherited assignment based only on counts.
+- Review existing Azure Activity Log entries for role assignment writes/deletes, vault changes and changes to the app or its identity. Use existing platform metrics for request failures. Activity Log covers management events and cannot establish who read a secret. No paid diagnostic exports, alerts or new logging resources are added. Review after access changes and monthly. On suspected compromise, escalate, review access, rotate the token securely and confirm authenticated app health.
+- For a safeguards-only Terraform plan, expect zero Azure changes. Reject any destructive action or access change. Keep identifiers, credentials, logs and state private.
+
 ## Staged rollout
 
 1. **Out-of-band prerequisites (platform owner, journaled first):**
