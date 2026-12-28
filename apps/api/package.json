@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@e965/xlsx": "0.20.3",
-    "@hono/node-server": "2.1.13",
+    "@hono/node-server": "2.2.0",
     "@stock-compare/core": "workspace:*",
     "hono": "5.0.5",
     "zod": "4.6.7"
