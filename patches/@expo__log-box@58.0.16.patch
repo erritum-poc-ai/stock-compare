@@ -1,0 +1,29 @@
+diff --git a/android/build.gradle b/android/build.gradle
+--- a/android/build.gradle
++++ b/android/build.gradle
+@@ -10,5 +10,5 @@
+ 
+ expoModule {
+-  canBePublished false
++  canBePublished = false
+ }
+ 
+@@ -16,5 +16,5 @@
+ 
+ android {
+-  namespace "expo.modules.logbox"
++  namespace = "expo.modules.logbox"
+   defaultConfig {
+     versionCode 1
+@@ -36,9 +36,9 @@
+ 
+   buildFeatures {
+-    buildConfig true
++    buildConfig = true
+   }
+ 
+   aaptOptions {
+-    ignoreAssetsPattern '!._expo'
++    ignoreAssetsPattern = '!._expo'
+   }
+ }

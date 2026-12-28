@@ -1,0 +1,29 @@
+// Gradle 9.9 embeds Kotlin 2.4 metadata, which the Kotlin 2.2 compilers in
+// React Native 0.88 and Expo SDK 58 cannot read. Scope the upgrade to their builds.
+gradle.beforeSettings { settings ->
+    def compiler = settings.providers.gradleProperty('android.kotlinVersion').get()
+    if (settings.settingsDir.name == 'gradle-plugin') {
+        // React Native resolves the same alias in the root and each subproject.
+        settings.dependencyResolutionManagement.versionCatalogs.maybeCreate('libs').version('kotlin', compiler)
+    } else if (settings.settingsDir.name in ['expo-gradle-plugin', 'expo-module-gradle-plugin']) {
+        settings.pluginManagement.resolutionStrategy.eachPlugin {
+            if (requested.id.id == 'org.jetbrains.kotlin.jvm' && requested.version?.startsWith('2.2.')) {
+                useVersion(compiler)
+            }
+        }
+    }
+}
+
+// Keep the included plugin builds on their published Java 11 compile API.
+// The Android project runs on JDK 17 and can load the newer AGP at runtime.
+gradle.beforeProject { project ->
+    // Surface individual Java diagnostics in place of the compiler summary.
+    project.tasks.withType(JavaCompile).configureEach {
+        options.compilerArgs.addAll(['-Xlint:deprecation', '-Xlint:unchecked'])
+    }
+
+    if (gradle.parent == null && project == project.rootProject) {
+        def agp = project.providers.environmentVariable('CI_AGP_VERSION').get()
+        project.buildscript.dependencies.add('classpath', "com.android.tools.build:gradle:$agp")
+    }
+}

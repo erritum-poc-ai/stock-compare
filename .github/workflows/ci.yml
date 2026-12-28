@@ -7,6 +7,12 @@ on:
   merge_group:
     types: [checks_requested]
   workflow_dispatch:
+    inputs:
+      android_smoke:
+        description: 'Run an x86-64 Android emulator test in place of the normal APK build'
+        type: choice
+        default: 'off'
+        options: ['off', '28', '35']
   schedule:
     - cron: '23 3 * * 1'
 
@@ -204,6 +210,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
+      CI_GRADLE_VERSION: '9.9.4'
+      CI_AGP_VERSION: '9.5.3'
+      TEST_API: ${{ github.event_name == 'workflow_dispatch' && inputs.android_smoke || 'off' }}
+      CI_KOTLIN_VERSION: '2.3.21'
       CCACHE_MAXSIZE: 2G
       # react-native-worklets builds with precompiled headers; without this sloppiness ccache
       # refuses those calls ("could not use precompiled header", 740 of 1,328 calls in CI).
@@ -216,6 +226,11 @@ jobs:
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        # Initialize the checkout with the repository's default branch on Git 2 and 3.
+        env:
+          GIT_CONFIG_COUNT: '1'
+          GIT_CONFIG_KEY_0: init.defaultBranch
+          GIT_CONFIG_VALUE_0: ${{ github.event.repository.default_branch }}
         with:
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -251,13 +266,14 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.ccache
-          key: ccache-android-v2-${{ runner.os }}-${{ runner.arch }}-jdk17-${{ steps.android-project.outputs.fingerprint }}
+          key: ccache-android-v2-${{ runner.os }}-${{ runner.arch }}-jdk17-${{ steps.android-project.outputs.fingerprint }}-${{ env.CI_GRADLE_VERSION }}-${{ env.CI_AGP_VERSION }}-${{ env.CI_KOTLIN_VERSION }}
           restore-keys: |
             ccache-android-v2-
             ccache-android-v1-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
+          gradle-version: ${{ env.CI_GRADLE_VERSION }}
           cache-disabled: true
           add-job-summary: on-failure
       # Use a fresh key for task outputs. The former basic provider cached the same two paths.
@@ -272,18 +288,176 @@ jobs:
           restore-keys: |
             gradle-tasks-v1-ccache-android-v2-
             setup-java-Linux-x64-gradle-
+      - name: Add emulator-only Android bridge checks to the comparison screen
+        if: env.TEST_API != 'off'
+        working-directory: apps/client
+        run: |
+          # Only the disposable manual-test checkout gets this screen.
+          cat >src/app/index.tsx <<'PROBE'
+          import { requireNativeModule } from 'expo';
+          import { useEffect, useRef, useState } from 'react';
+          import { Text, View } from 'react-native';
+          import Svg, { Circle, Defs, FeGaussianBlur, Filter, G } from 'react-native-svg';
+          import CompareScreen from '../CompareScreen';
+
+          async function testBridge() {
+            const fs = requireNativeModule('FileSystem');
+            const file = new fs.FileSystemFile(fs.cacheDirectory + 'bridge-test.bin');
+            file.create({overwrite: true});
+            try {
+              const input = new Uint8Array([42, 0, 127, 128, 255, 43]);
+              file.writeSync(input.subarray(1, 5));
+              if (Array.from(file.bytesSync()).join() !== '0,127,128,255') throw Error('sync bytes');
+              await file.write(input.buffer);
+              if (Array.from(await file.bytes()).join() !== '42,0,127,128,255,43') throw Error('async bytes');
+              await file.write('expo');
+              if (file.textSync() !== 'expo') throw Error('string write');
+            } finally {
+              file.delete();
+            }
+          }
+
+          export default function Smoke() {
+            const svg = useRef(null);
+            const [status, setStatus] = useState('Checking native modules');
+            useEffect(() => {
+              const png = new Promise((resolve, reject) => {
+                requestAnimationFrame(() => svg.current.toDataURL(data => {
+                  if (data.startsWith('iVBORw0KGgo')) resolve();
+                  else reject(Error('SVG did not produce a PNG'));
+                }));
+              });
+              Promise.all([testBridge(), png]).then(
+                () => setStatus('Bridge verified'),
+                error => setStatus('Bridge failed ' + error),
+              );
+            }, []);
+            return <View style={{flex: 1}}>
+              <Text style={{marginTop: 52}}>{status}</Text>
+              <Svg ref={svg} width={64} height={64} viewBox="0 0 32 32">
+                <Defs><Filter id="blur"><FeGaussianBlur stdDeviation={1} /></Filter></Defs>
+                <G opacity={0.7} transform="translate(2 2)">
+                  <Circle cx={14} cy={14} r={8} fill="#2266cc" filter="url(#blur)" />
+                </G>
+              </Svg>
+              <CompareScreen />
+            </View>;
+          }
+          PROBE
       - name: Compile Android release variant with development signing
         working-directory: apps/client/android
         run: |
           ccache --zero-stats
           # One ABI on pull requests keeps native compilation to a quarter (D28).
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+          if [ "$TEST_API" != off ]; then
+            abi_flag=-PreactNativeArchitectures=x86_64
+          elif [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             abi_flag=-PreactNativeArchitectures=arm64-v8a
           else
             abi_flag=
           fi
-          bash ./gradlew --no-daemon --build-cache --parallel :app:assembleRelease $abi_flag
+          # The generated 512 MiB metaspace limit was exhausted during release builds.
+          gradle --no-daemon --build-cache --parallel --warning-mode all \
+            -Dorg.gradle.jvmargs="-Xmx2g -XX:MaxMetaspaceSize=1g" \
+            -Pandroid.kotlinVersion="$CI_KOTLIN_VERSION" \
+            --init-script "$GITHUB_WORKSPACE/scripts/ci/android-plugins.gradle" \
+            :app:assembleRelease $abi_flag
           ccache --show-stats --verbose
+      - name: Verify Expo configuration and Android manifest
+        working-directory: apps/client/android
+        run: |
+          set -euo pipefail
+          for apk in app/build/outputs/apk/release/*.apk; do
+            unzip -p "$apk" assets/app.config | jq -e '.slug == "stock-compare"'
+            "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest print "$apk" |
+              python3 -c '
+          import sys
+          import zipfile
+          import xml.etree.ElementTree as ET
+          # Reject precompiled modules that still link against the removed JNI class.
+          with zipfile.ZipFile(sys.argv[1]) as apk:
+              for entry in apk.namelist():
+                  if entry.endswith(".dex") and b"Lexpo/modules/kotlin/jni/NativeArrayBuffer;" in apk.read(entry):
+                      sys.exit(f"Stale Expo buffer reference in {entry}")
+          android = "{http://schemas.android.com/apk/res/android}"
+          root = ET.parse(sys.stdin).getroot()
+          entries = root.findall("./application/meta-data")
+          values = [e.get(android + "value") for e in entries if e.get(android + "name") == "com.facebook.soloader.enabled"]
+          if values != ["true"]:
+              sys.exit(f"Unexpected SoLoader values: {values}")
+          providers = [
+              e for e in root.findall("./application/provider")
+              if e.get(android + "name") == "expo.modules.filesystem.FileSystemFileProvider"
+          ]
+          if (
+              len(providers) != 1
+              or providers[0].get(android + "authorities") != root.get("package") + ".FileSystemFileProvider"
+              or providers[0].get(android + "exported") != "false"
+              or providers[0].get(android + "grantUriPermissions") != "true"
+          ):
+              sys.exit("Unexpected Expo FileSystem provider configuration")
+          ' "$apk"
+          done
+      - name: Smoke test Android release startup on an emulator
+        if: env.TEST_API != 'off'
+        timeout-minutes: 12
+        working-directory: apps/client/android
+        run: |
+          set -euo pipefail
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip -o "$RUNNER_TEMP/android-cli.zip"
+          echo "c71a5ad028f8cd0ed744b0876beb0007f93d082a7ba3e215685bb2b6420da9d3  $RUNNER_TEMP/android-cli.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/android-cli.zip" -d "$RUNNER_TEMP/cli"
+          mv "$RUNNER_TEMP/cli/cmdline-tools" "$ANDROID_HOME/cmdline-tools/stock-cli"
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$ANDROID_HOME/cmdline-tools/stock-cli/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$JAVA_HOME/bin:$PATH"
+          if [[ ! -w /dev/kvm ]]; then
+            sudo chgrp "$(id -gn)" /dev/kvm
+            sudo chmod g+rw /dev/kvm
+          fi
+          system_image="system-images;android-$TEST_API;google_apis;x86_64"
+          android --sdk="$ANDROID_HOME" sdk install --no-downgrade "$system_image" emulator
+          echo no | avdmanager create avd --name stock --package "$system_image" --device pixel_6 --path "$ANDROID_AVD_HOME/stock.avd"
+          avdmanager list avd
+          emulator -list-avds | grep -Fx stock
+          emulator -avd stock -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -no-snapshot -no-metrics >"$RUNNER_TEMP/emulator.log" 2>&1 &
+          pid=$!
+          cleanup() {
+            if [[ $? -ne 0 ]]; then
+              tail -40 "$RUNNER_TEMP/emulator.log"
+              timeout 10 adb logcat -d -b crash | tail -100
+            fi
+            timeout 10 adb emu kill || kill "$pid" || true
+            wait "$pid" || true
+          }
+          trap cleanup EXIT
+          timeout 150 adb wait-for-device
+          for i in {1..100}; do
+            if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then break; fi
+            sleep 2
+          done
+          adb shell input keyevent 82
+          if [[ "$TEST_API" == 28 ]]; then
+            adb shell cmd overlay enable com.android.internal.display.cutout.emulation.tall
+          fi
+          adb install app/build/outputs/apk/release/*.apk
+          adb shell am start -W -n dev.stockcompare.app/.MainActivity
+          for i in {1..15}; do
+            sleep 3
+            adb shell uiautomator dump /sdcard/stock.xml || continue
+            adb exec-out cat /sdcard/stock.xml > "$RUNNER_TEMP/screen.xml"
+            if grep -q 'Bridge failed' "$RUNNER_TEMP/screen.xml"; then
+              cat "$RUNNER_TEMP/screen.xml"
+              exit 1
+            fi
+            if grep -q 'Compare total return' "$RUNNER_TEMP/screen.xml" && grep -q 'Bridge verified' "$RUNNER_TEMP/screen.xml"; then
+              echo "Binary writes, string write, SVG export and comparison screen verified on API $TEST_API."
+              exit 0
+            fi
+          done
+          adb logcat -d -s ReactNativeJS AndroidRuntime | tail -60
+          exit 1
       - name: Upload compiler cache log
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
