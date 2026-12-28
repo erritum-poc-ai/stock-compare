@@ -99,3 +99,64 @@ diff --git a/android/src/main/java/expo/modules/v2/ExpoModulesV2Host.kt b/androi
 +  fun install(appContext: AppContext, reactContext: ReactApplicationContext): Unit =
      synchronized(this) {
        if (runtime != null) {
+diff --git a/android/build.gradle b/android/build.gradle
+--- a/android/build.gradle
++++ b/android/build.gradle
+@@ -68,5 +68,5 @@
+ 
+ def reactNativeArchitectures() {
+-  def value = project.getProperties().get("reactNativeArchitectures")
++  def value = project.providers.gradleProperty("reactNativeArchitectures").orNull
+   return value ? value.split(",") : ["armeabi-v7a", "x86", "x86_64", "arm64-v8a"]
+ }
+@@ -161,5 +161,5 @@
+ 
+ expoModule {
+-  canBePublished false
++  canBePublished = false
+ }
+ 
+@@ -169,8 +169,8 @@
+   }
+   if (rootProject.hasProperty("ndkVersion")) {
+-    ndkVersion rootProject.ext.ndkVersion
+-  }
+-
+-  namespace "expo.modules"
++    ndkVersion = rootProject.ext.ndkVersion
++  }
++
++  namespace = "expo.modules"
+   defaultConfig {
+     consumerProguardFiles 'proguard-rules.pro'
+@@ -215,7 +215,7 @@
+ 
+   buildFeatures {
+-    buildConfig true
+-    prefab true
+-    compose shouldIncludeCompose
++    buildConfig = true
++    prefab = true
++    compose = shouldIncludeCompose
+   }
+ 
+@@ -320,5 +320,5 @@
+ 
+   if (workletsProject != null) {
+-    implementation workletsProject
++    implementation project(path: workletsProject.path)
+   }
+ 
+@@ -607,5 +607,5 @@
+ }
+ 
+-def stripBinary = PrebuiltNativeLibs.findLlvmStrip(android.ndkDirectory)
++def ndkDirProvider = androidComponents.sdkComponents.ndkDirectory
+ def cacheStagingDir = layout.buildDirectory.dir("tmp/cache-prebuilt-natives").get().asFile
+ def variantDescriptors = prebuiltVariants.collect { variant ->
+@@ -627,4 +627,5 @@
+ 
+   doLast {
++    def stripBinary = PrebuiltNativeLibs.findLlvmStrip(ndkDirProvider.get().asFile)
+     if (stripBinary == null) {
+       logger.warn("[expo-modules-core] NDK llvm-strip not found - .so files will be cached unstripped")

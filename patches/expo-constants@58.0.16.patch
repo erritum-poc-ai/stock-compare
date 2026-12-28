@@ -48,3 +48,18 @@ diff --git a/scripts/get-app-config-android.gradle b/scripts/get-app-config-andr
 +    variant.sources.assets.addStaticSourceDirectory(fingerprintAssetsDir.absolutePath)
    }
  }
+diff --git a/android/build.gradle b/android/build.gradle
+--- a/android/build.gradle
++++ b/android/build.gradle
+@@ -11,9 +11,9 @@
+ expoModule {
+   // We can't prebuild the module because we need to apply `get-app-config-android.gradle` script.
+-  canBePublished false
++  canBePublished = false
+ }
+ 
+ android {
+-  namespace "expo.modules.constants"
++  namespace = "expo.modules.constants"
+   defaultConfig {
+     versionCode 33
