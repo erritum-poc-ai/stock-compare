@@ -1,0 +1,52 @@
+diff --git a/android/build.gradle b/android/build.gradle
+--- a/android/build.gradle
++++ b/android/build.gradle
+@@ -15,9 +15,9 @@
+ expoModule {
+   // We can't prebuild the module because it depends on the generated files.
+-  canBePublished false
++  canBePublished = false
+ }
+ 
+ android {
+-  namespace "expo.core"
++  namespace = "expo.core"
+   defaultConfig {
+     versionCode 1
+diff --git a/android/src/main/java/expo/modules/fetch/ExpoFetchModule.kt b/android/src/main/java/expo/modules/fetch/ExpoFetchModule.kt
+--- a/android/src/main/java/expo/modules/fetch/ExpoFetchModule.kt
++++ b/android/src/main/java/expo/modules/fetch/ExpoFetchModule.kt
+@@ -13,5 +13,5 @@
+ import expo.modules.kotlin.exception.Exceptions
+ import expo.modules.kotlin.exception.toCodedException
+-import expo.modules.kotlin.jni.NativeArrayBuffer
++import expo.modules.kotlin.jni.ArrayBuffer
+ import expo.modules.kotlin.modules.Module
+ import expo.modules.kotlin.modules.ModuleDefinition
+@@ -31,5 +31,5 @@
+       .build()
+   }
+-  private val cookieHandler by lazy { ForwardingCookieHandler(reactContext) }
++  private val cookieHandler by lazy { ForwardingCookieHandler() }
+   private val cookieJarContainer by lazy { client.cookieJar as CookieJarContainer }
+ 
+@@ -115,5 +115,5 @@
+           }
+           val data = response.sink.finalize(directBuffer = true)
+-          promise.resolve(NativeArrayBuffer(data))
++          promise.resolve(ArrayBuffer(data))
+         }
+       }
+diff --git a/android/src/main/java/expo/modules/fetch/NativeResponse.kt b/android/src/main/java/expo/modules/fetch/NativeResponse.kt
+--- a/android/src/main/java/expo/modules/fetch/NativeResponse.kt
++++ b/android/src/main/java/expo/modules/fetch/NativeResponse.kt
+@@ -43,7 +43,7 @@
+     get() = this.sink.bodyUsed
+ 
+-  override fun deallocate() {
++  override fun sharedObjectDidRelease() {
+     this.sink.finalize(directBuffer = false)
+-    super.deallocate()
++    super.sharedObjectDidRelease()
+   }
+ 

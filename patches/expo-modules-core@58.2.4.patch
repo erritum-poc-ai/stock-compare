@@ -160,3 +160,34 @@ diff --git a/android/build.gradle b/android/build.gradle
 +    def stripBinary = PrebuiltNativeLibs.findLlvmStrip(ndkDirProvider.get().asFile)
      if (stripBinary == null) {
        logger.warn("[expo-modules-core] NDK llvm-strip not found - .so files will be cached unstripped")
+diff --git a/android/src/main/java/expo/modules/kotlin/records/formatters/Formatter.kt b/android/src/main/java/expo/modules/kotlin/records/formatters/Formatter.kt
+--- a/android/src/main/java/expo/modules/kotlin/records/formatters/Formatter.kt
++++ b/android/src/main/java/expo/modules/kotlin/records/formatters/Formatter.kt
+@@ -1,7 +1,4 @@
+-@file:OptIn(ExperimentalTypeInference::class)
+-
+ package expo.modules.kotlin.records.formatters
+ 
+-import kotlin.experimental.ExperimentalTypeInference
+ import kotlin.reflect.KProperty1
+ import expo.modules.kotlin.records.Record
+@@ -45,5 +42,5 @@
+ 
+ fun <RecordType : Record> formatter(
+-  @BuilderInference body: Formatter.Builder<RecordType>.() -> Unit
++  body: Formatter.Builder<RecordType>.() -> Unit
+ ): Formatter<RecordType> {
+   return Formatter.Builder<RecordType>().apply(body).build()
+diff --git a/expo-module-gradle-plugin/src/main/kotlin/expo/modules/plugin/ProjectConfiguration.kt b/expo-module-gradle-plugin/src/main/kotlin/expo/modules/plugin/ProjectConfiguration.kt
+--- a/expo-module-gradle-plugin/src/main/kotlin/expo/modules/plugin/ProjectConfiguration.kt
++++ b/expo-module-gradle-plugin/src/main/kotlin/expo/modules/plugin/ProjectConfiguration.kt
+@@ -67,6 +67,7 @@
+ 
+ internal fun Project.applyDefaultDependencies() {
+-  val modulesCore = rootProject.project(":expo-modules-core")
+-  if (project != modulesCore) {
++  val corePath = ":expo-modules-core"
++  if (project.path != corePath) {
++    val modulesCore = project.dependencies.project(mapOf("path" to corePath))
+     project.dependencies.add("compileOnly", modulesCore)
+ 

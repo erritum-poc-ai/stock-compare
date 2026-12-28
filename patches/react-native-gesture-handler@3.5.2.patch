@@ -60,3 +60,32 @@ diff --git a/android/build.gradle b/android/build.gradle
 +        implementation(project(path: ':react-native-svg'))
      }
  
+diff --git a/android/src/main/java/com/swmansion/gesturehandler/react/RNGestureHandlerButtonViewManager.kt b/android/src/main/java/com/swmansion/gesturehandler/react/RNGestureHandlerButtonViewManager.kt
+--- a/android/src/main/java/com/swmansion/gesturehandler/react/RNGestureHandlerButtonViewManager.kt
++++ b/android/src/main/java/com/swmansion/gesturehandler/react/RNGestureHandlerButtonViewManager.kt
+@@ -877,6 +877,5 @@
+     private fun dispatchEvent(event: RNGestureHandlerButtonEvent) {
+       val reactContext = context as? ReactContext ?: return
+-      // TODO: deprecated, but its replacement is unavailable before RN 0.85 — drop when possible
+-      val eventDispatcher = UIManagerHelper.getEventDispatcherForReactTag(reactContext, this.id) ?: return
++      val eventDispatcher = UIManagerHelper.getEventDispatcher(reactContext) ?: return
+       eventDispatcher.dispatchEvent(event)
+     }
+@@ -1295,6 +1294,5 @@
+       val sample = lastHoverSample ?: return
+       val reactContext = context as? ReactContext ?: return
+-      // TODO: deprecated, but its replacement is unavailable before RN 0.85 — drop when possible
+-      val eventDispatcher = UIManagerHelper.getEventDispatcherForReactTag(reactContext, this.id) ?: return
++      val eventDispatcher = UIManagerHelper.getEventDispatcher(reactContext) ?: return
+ 
+       eventDispatcher.dispatchEvent(RNGestureHandlerButtonEvent.obtain(this, sample, type))
+diff --git a/android/src/main/java/com/swmansion/gesturehandler/react/RNGestureHandlerDetectorView.kt b/android/src/main/java/com/swmansion/gesturehandler/react/RNGestureHandlerDetectorView.kt
+--- a/android/src/main/java/com/swmansion/gesturehandler/react/RNGestureHandlerDetectorView.kt
++++ b/android/src/main/java/com/swmansion/gesturehandler/react/RNGestureHandlerDetectorView.kt
+@@ -269,5 +269,5 @@
+ 
+   fun dispatchEvent(event: Event<*>) {
+-    val eventDispatcher = UIManagerHelper.getEventDispatcherForReactTag(reactContext, id)
++    val eventDispatcher = UIManagerHelper.getEventDispatcher(reactContext)
+     eventDispatcher?.dispatchEvent(event)
+   }
