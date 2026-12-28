@@ -5,7 +5,7 @@
     "version": "0.1.0",
     "scheme": "stockcompare",
     "platforms": ["ios", "android", "web"],
-    "plugins": ["expo-router", "./plugins/with-gradle.mjs"],
+    "plugins": ["expo-router", "./plugins/with-gradle.ts"],
     "ios": {
       "bundleIdentifier": "dev.stockcompare.app"
     },

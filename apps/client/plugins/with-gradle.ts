@@ -1,11 +1,11 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import plugins from 'expo/config-plugins.js';
+import plugins, { type ConfigPlugin } from 'expo/config-plugins';
 
 // Expo SDK 58 regenerates the Android wrapper on clean prebuilds. Leave newer templates alone.
 const checksum = 'b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b';
 
-export default function withGradle(config) {
+const withGradle: ConfigPlugin = (config) => {
   return plugins.withDangerousMod(config, [
     'android',
     async (mod) => {
@@ -22,4 +22,6 @@ export default function withGradle(config) {
       return mod;
     },
   ]);
-}
+};
+
+export default withGradle;
