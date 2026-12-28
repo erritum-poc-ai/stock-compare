@@ -386,7 +386,7 @@ jobs:
       - name: Smoke test Android release startup on an emulator
         if: github.event_name == 'pull_request'
         env:
-          TEST_API: "28"
+          TEST_API: '28'
         timeout-minutes: 12
         working-directory: apps/client/android
         run: |
