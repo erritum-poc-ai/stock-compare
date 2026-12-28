@@ -12,5 +12,10 @@
     "types": ["node"]
   },
   "exclude": ["**/dist/**", "**/node_modules/**"],
-  "include": ["apps/api/**/*.ts", "packages/**/*.ts", "scripts/**/*.ts"]
+  "include": [
+    "apps/api/**/*.ts",
+    "apps/client/plugins/**/*.ts",
+    "packages/**/*.ts",
+    "scripts/**/*.ts"
+  ]
 }

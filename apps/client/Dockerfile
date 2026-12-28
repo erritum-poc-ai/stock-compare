@@ -11,12 +11,14 @@ ENV EXPO_NO_TELEMETRY=1
 RUN npm install --global --allow-scripts=pnpm pnpm@12.31.0
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json ./
+COPY patches patches
 COPY apps/client/package.json apps/client/package.json
 COPY packages/core/package.json packages/core/package.json
 
 RUN pnpm install --filter @stock-compare/client... --frozen-lockfile
 
 COPY apps/client/app.json apps/client/tsconfig.json apps/client/
+COPY apps/client/plugins apps/client/plugins
 COPY apps/client/src apps/client/src
 COPY packages/core/src packages/core/src
 

@@ -1,0 +1,87 @@
+diff --git a/android/build.gradle b/android/build.gradle
+--- a/android/build.gradle
++++ b/android/build.gradle
+@@ -8,5 +8,5 @@
+ 
+ android {
+-  namespace "expo.modules.webview"
++  namespace = "expo.modules.webview"
+   defaultConfig {
+     versionCode 1
+@@ -14,2 +14,6 @@
+   }
+ }
++
++dependencies {
++  implementation 'androidx.webkit:webkit:1.16.0'
++}
+diff --git a/android/src/main/java/expo/modules/webview/DomWebView.kt b/android/src/main/java/expo/modules/webview/DomWebView.kt
+--- a/android/src/main/java/expo/modules/webview/DomWebView.kt
++++ b/android/src/main/java/expo/modules/webview/DomWebView.kt
+@@ -14,5 +14,8 @@
+ import android.view.ViewGroup
+ import android.webkit.RenderProcessGoneDetail
++import android.webkit.WebResourceRequest
++import android.webkit.WebResourceResponse
+ import android.webkit.WebView
++import androidx.webkit.WebViewAssetLoader
+ import android.webkit.WebViewClient
+ import expo.modules.core.logging.LogHandlers
+@@ -33,4 +36,19 @@
+ 
+   private var source: DomWebViewSource? = null
++  private val assetLoader = WebViewAssetLoader.Builder()
++    .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context))
++    .build()
++
++  // Serve packaged Expo DOM bundles and sibling assets from a single local HTTPS origin.
++  private fun sourceUrl(): String? {
++    val uri = source?.uri ?: return null
++    val prefix = "file:///android_asset/"
++    return if (uri.startsWith(prefix)) {
++      "https://appassets.androidplatform.net/assets/" + uri.removePrefix(prefix)
++    } else {
++      uri
++    }
++  }
++
+   private var injectedJS: String? = null
+   private var injectedJSBeforeContentLoaded: String? = null
+@@ -72,5 +90,5 @@
+ 
+   fun reload() {
+-    val sourceUri = source?.uri
++    val sourceUri = sourceUrl()
+     if (sourceUri != null && sourceUri != webView.url) {
+       needsResetupScripts = false
+@@ -91,5 +109,5 @@
+         webView.reload()
+       } else {
+-        source?.uri?.let { webView.loadUrl(it) }
++        sourceUrl()?.let { webView.loadUrl(it) }
+       }
+     }
+@@ -196,7 +214,5 @@
+       setBackgroundColor(Color.TRANSPARENT)
+       settings.javaScriptEnabled = true
+-      // API 30+ default disables file access; DOM bundles need it for sibling assets.
+-      settings.allowFileAccess = true
+-      settings.allowFileAccessFromFileURLs = true
++      settings.allowFileAccess = false
+       webViewClient = createWebViewClient()
+       addJavascriptInterface(rncWebViewBridge, "ReactNativeWebView")
+@@ -207,4 +223,7 @@
+ 
+   private fun createWebViewClient() = object : WebViewClient() {
++    override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
++      assetLoader.shouldInterceptRequest(request.url)
++
+     override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+       super.onPageStarted(view, url, favicon)
+@@ -252,5 +271,5 @@
+   private suspend fun nativeJsiEvalSync(deferredId: Int, source: String): String {
+     return suspendCoroutine { continuation ->
+-      appContext.executeOnJavaScriptThread {
++      appContext.runtime.schedule {
+         val wrappedSource = NATIVE_EVAL_WRAPPER_SCRIPT
+           .replace("\"%%DEFERRED_ID%%\"", deferredId.toString())

@@ -10,6 +10,7 @@ WORKDIR /app
 RUN npm install --global --allow-scripts=pnpm pnpm@12.31.0
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json ./
+COPY patches patches
 COPY apps/api/package.json apps/api/package.json
 COPY packages/core/package.json packages/core/package.json
 
