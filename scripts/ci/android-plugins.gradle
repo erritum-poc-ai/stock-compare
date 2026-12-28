@@ -1,11 +1,14 @@
-// Gradle 9.9 embeds Kotlin 2.4. The Kotlin 2.2 compilers bundled with Expo SDK 58
-// and React Native 0.88 cannot read that metadata. Only update the compiler for
-// these included builds, leaving the Android app's Kotlin plugin unchanged.
+// Gradle 9.9 embeds Kotlin 2.4 metadata, which the Kotlin 2.2 compilers in
+// React Native 0.88 and Expo SDK 58 cannot read. Scope the upgrade to their builds.
 gradle.beforeSettings { settings ->
-    if (settings.settingsDir.name in ['gradle-plugin', 'expo-gradle-plugin', 'expo-module-gradle-plugin']) {
+    def compiler = '2.3.21'
+    if (settings.settingsDir.name == 'gradle-plugin') {
+        // React Native resolves the same alias in the root and each subproject.
+        settings.dependencyResolutionManagement.versionCatalogs.maybeCreate('libs').version('kotlin', compiler)
+    } else if (settings.settingsDir.name in ['expo-gradle-plugin', 'expo-module-gradle-plugin']) {
         settings.pluginManagement.resolutionStrategy.eachPlugin {
             if (requested.id.id == 'org.jetbrains.kotlin.jvm' && requested.version?.startsWith('2.2.')) {
-                useVersion('2.3.21')
+                useVersion(compiler)
             }
         }
     }
