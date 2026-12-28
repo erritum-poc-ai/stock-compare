@@ -7,7 +7,7 @@
 FROM node:26.15.1-bookworm-slim AS build
 WORKDIR /app
 
-RUN npm install --global pnpm@12.31.0
+RUN npm install --global --allow-scripts=pnpm pnpm@12.31.0
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json ./
 COPY apps/api/package.json apps/api/package.json
