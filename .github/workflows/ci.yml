@@ -332,11 +332,41 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-          cache: pnpm
-      - name: Install ccache
+          # Extracting the macOS pnpm store took longer than a fresh frozen install.
+          package-manager-cache: false
+      - name: Restore React Native and CocoaPods downloads
+        id: downloads
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/Library/Caches/ReactNative
+            ~/Library/Caches/CocoaPods
+          key: ios-downloads-v1-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: ios-downloads-v1-
+      - run: pnpm install --frozen-lockfile
+      - name: Generate iOS project
+        id: xcode
+        working-directory: apps/client
+        run: |
+          pnpm exec expo prebuild --platform ios --no-install
+          echo "version=$(xcodebuild -version | awk '/Build version/ {print $3}')" >> "$GITHUB_OUTPUT"
+      - name: Install CocoaPods dependencies and ccache in parallel
+        working-directory: apps/client
+        env:
+          COCOAPODS_DISABLE_STATS: 'true'
         run: |
           set -euo pipefail
-          command -v ccache > /dev/null || brew install ccache
+          # Only Xcode needs ccache. Join both installers and propagate either failure.
+          (command -v ccache > /dev/null || brew install ccache) &
+          brew_pid=$!
+          pod_status=0
+          pod install --project-directory=ios --no-repo-update || pod_status=$?
+          echo "CocoaPods finished after ${SECONDS}s"
+          wait "$brew_pid"
+          exit "$pod_status"
+      - name: Configure Xcode compiler wrappers
+        run: |
+          set -euo pipefail
           # React Native's USE_CCACHE wrapper depends on variables reaching each compiler call
           # through Xcode, and in CI it recorded no compilations. These wrappers hard-code the
           # ccache binary, compiler and a config file (React Native's settings plus cache_dir and
@@ -357,25 +387,6 @@ jobs:
             chmod +x "$RUNNER_TEMP/ccache-$tool"
           done
           echo "CCACHE_CONFIGPATH=$config" >> "$GITHUB_ENV"
-      - name: Restore React Native and CocoaPods downloads
-        id: downloads
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/Library/Caches/ReactNative
-            ~/Library/Caches/CocoaPods
-          key: ios-downloads-v1-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: ios-downloads-v1-
-      - run: pnpm install --frozen-lockfile
-      - name: Generate iOS project
-        id: xcode
-        working-directory: apps/client
-        run: |
-          pnpm exec expo prebuild --platform ios --no-install
-          echo "version=$(xcodebuild -version | awk '/Build version/ {print $3}')" >> "$GITHUB_OUTPUT"
-      - name: Install CocoaPods dependencies
-        working-directory: apps/client
-        run: pod install --project-directory=ios --no-repo-update
       - name: Restore compiler cache
         id: compiler
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
