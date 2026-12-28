@@ -79,3 +79,22 @@ diff --git a/android/build.gradle b/android/build.gradle
 +  namespace = "expo.modules.filesystem"
    defaultConfig {
      versionCode 30
+diff --git a/android/src/main/java/expo/modules/filesystem/FileSystemFileHandle.kt b/android/src/main/java/expo/modules/filesystem/FileSystemFileHandle.kt
+--- a/android/src/main/java/expo/modules/filesystem/FileSystemFileHandle.kt
++++ b/android/src/main/java/expo/modules/filesystem/FileSystemFileHandle.kt
+@@ -89,5 +89,4 @@
+         FileMode.READ -> FileInputStream(pfd.fileDescriptor).channel
+         FileMode.WRITE, FileMode.APPEND, FileMode.TRUNCATE -> FileOutputStream(pfd.fileDescriptor).channel
+-        else -> throw Exceptions.IllegalArgument("Unsupported file mode: '$mode'")
+       }
+ 
+diff --git a/android/src/main/java/expo/modules/filesystem/FileSystemWatcher.kt b/android/src/main/java/expo/modules/filesystem/FileSystemWatcher.kt
+--- a/android/src/main/java/expo/modules/filesystem/FileSystemWatcher.kt
++++ b/android/src/main/java/expo/modules/filesystem/FileSystemWatcher.kt
+@@ -89,5 +89,5 @@
+     // UID, which in Expo Go is shared by every experience.
+     val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
+-    val permissions = appContext.filePermission?.getPathPermissions(context, watchedFile.path)
++    val permissions = appContext.filePermission.getPathPermissions(context, watchedFile.path)
+     if (permissions?.contains(FilePermissionService.Permission.READ) != true) {
+       throw WatcherPermissionException(path)

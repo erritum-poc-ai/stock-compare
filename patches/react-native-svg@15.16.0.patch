@@ -807,7 +807,23 @@ diff --git a/android/src/main/java/com/horcrux/svg/ImageView.java b/android/src/
 diff --git a/android/src/main/java/com/horcrux/svg/VirtualView.java b/android/src/main/java/com/horcrux/svg/VirtualView.java
 --- a/android/src/main/java/com/horcrux/svg/VirtualView.java
 +++ b/android/src/main/java/com/horcrux/svg/VirtualView.java
-@@ -610,5 +610,5 @@
+@@ -55,4 +55,7 @@
+   float mOpacity = 1f;
+   Matrix mCTM = new Matrix();
++  // The drawing transform follows Canvas.concat (parent * local). Keep the
++  // existing hit-test and layout matrix separate from offscreen rendering.
++  final Matrix drawTransform = new Matrix();
+   Matrix mMatrix = new Matrix();
+   Matrix mInvCTM = new Matrix();
+@@ -246,5 +249,6 @@
+    * @param ctm current transformation matrix
+    */
+-  int saveAndSetupCanvas(Canvas canvas, Matrix ctm) {
++  int saveAndSetupCanvas(Canvas canvas, Matrix ctm, Matrix parentTransform) {
++    drawTransform.setConcat(parentTransform, mMatrix);
+     int count = canvas.save();
+     mCTM.set(mMatrix);
+@@ -610,5 +614,5 @@
      }
      EventDispatcher eventDispatcher =
 -        UIManagerHelper.getEventDispatcherForReactTag(mContext, getId());
@@ -849,3 +865,781 @@ diff --git a/android/src/main/java/com/horcrux/svg/RenderableView.java b/android
 +    }
    }
  
+@@ -398,5 +398,5 @@
+             Bitmap.createBitmap(canvas.getWidth(), canvas.getHeight(), Bitmap.Config.ARGB_8888);
+         Canvas elementCanvas = new Canvas(elementBitmap);
+-        elementCanvas.setMatrix(canvas.getMatrix());
++        elementCanvas.setMatrix(drawTransform);
+ 
+         draw(elementCanvas, paint, opacity);
+@@ -409,4 +409,5 @@
+         }
+         // apply filters
++        filter.drawTransform.set(drawTransform);
+         elementBitmap = filter.applyFilter(elementBitmap, backgroundBitmap, clientRect);
+ 
+@@ -478,4 +479,5 @@
+         canvas.clipRect(maskBounds);
+ 
++        mask.drawTransform.set(drawTransform);
+         mask.draw(canvas, paint, 1f);
+ 
+@@ -488,4 +490,5 @@
+         canvas.clipRect(maskBounds);
+ 
++        mask.drawTransform.set(drawTransform);
+         mask.draw(canvas, paint, 1f);
+ 
+@@ -578,5 +581,5 @@
+           continue;
+         }
+-        marker.renderMarker(canvas, paint, opacity, position, width);
++        marker.renderMarker(canvas, paint, opacity, position, width, drawTransform);
+         Matrix transform = marker.markerTransform;
+         mMarkerPath.addPath(marker.getPath(canvas, paint), transform);
+diff --git a/android/src/main/java/com/horcrux/svg/SvgViewManager.java b/android/src/main/java/com/horcrux/svg/SvgViewManager.java
+--- a/android/src/main/java/com/horcrux/svg/SvgViewManager.java
++++ b/android/src/main/java/com/horcrux/svg/SvgViewManager.java
+@@ -9,16 +9,9 @@
+ package com.horcrux.svg;
+ 
+-import android.graphics.Rect;
+ import android.util.SparseArray;
+-import com.facebook.common.logging.FLog;
+ import com.facebook.react.bridge.Dynamic;
+ import com.facebook.react.bridge.ReadableMap;
+-import com.facebook.react.bridge.ReadableType;
+-import com.facebook.react.common.ReactConstants;
+-import com.facebook.react.uimanager.PixelUtil;
+-import com.facebook.react.uimanager.PointerEvents;
+ import com.facebook.react.uimanager.ThemedReactContext;
+ import com.facebook.react.uimanager.ViewManagerDelegate;
+-import com.facebook.react.uimanager.ViewProps;
+ import com.facebook.react.uimanager.annotations.ReactProp;
+ import com.facebook.react.viewmanagers.RNSVGSvgViewAndroidManagerDelegate;
+@@ -26,7 +19,4 @@
+ import com.facebook.react.views.view.ReactViewGroup;
+ import com.facebook.react.views.view.ReactViewManager;
+-import java.lang.reflect.InvocationTargetException;
+-import java.lang.reflect.Method;
+-import java.util.Locale;
+ import javax.annotation.Nonnull;
+ import javax.annotation.Nullable;
+@@ -37,5 +27,5 @@
+  */
+ class SvgViewManager extends ReactViewManager
+-    implements RNSVGSvgViewAndroidManagerInterface<SvgView> {
++    implements RNSVGSvgViewAndroidManagerInterface<ReactViewGroup> {
+ 
+   public static final String REACT_CLASS = "RNSVGSvgViewAndroid";
+@@ -44,12 +34,12 @@
+   private static final SparseArray<Runnable> mTagToRunnable = new SparseArray<>();
+ 
+-  private final ViewManagerDelegate<SvgView> mDelegate;
+-
+-  protected ViewManagerDelegate getDelegate() {
++  private final ViewManagerDelegate<ReactViewGroup> mDelegate;
++
++  protected ViewManagerDelegate<ReactViewGroup> getDelegate() {
+     return mDelegate;
+   }
+ 
+   public SvgViewManager() {
+-    mDelegate = new RNSVGSvgViewAndroidManagerDelegate(this);
++    mDelegate = new RNSVGSvgViewAndroidManagerDelegate<>(this);
+   }
+ 
+@@ -102,286 +92,206 @@
+   @ReactProp(name = "color", customType = "Color")
+   @Override
+-  public void setColor(SvgView node, Integer color) {
+-    node.setCurrentColor(color);
++  public void setColor(ReactViewGroup node, Integer color) {
++    ((SvgView) node).setCurrentColor(color);
+   }
+ 
+   @ReactProp(name = "minX")
+   @Override
+-  public void setMinX(SvgView node, float minX) {
+-    node.setMinX(minX);
++  public void setMinX(ReactViewGroup node, float minX) {
++    ((SvgView) node).setMinX(minX);
+   }
+ 
+   @ReactProp(name = "minY")
+   @Override
+-  public void setMinY(SvgView node, float minY) {
+-    node.setMinY(minY);
++  public void setMinY(ReactViewGroup node, float minY) {
++    ((SvgView) node).setMinY(minY);
+   }
+ 
+   @ReactProp(name = "vbWidth")
+   @Override
+-  public void setVbWidth(SvgView node, float vbWidth) {
+-    node.setVbWidth(vbWidth);
++  public void setVbWidth(ReactViewGroup node, float vbWidth) {
++    ((SvgView) node).setVbWidth(vbWidth);
+   }
+ 
+   @ReactProp(name = "vbHeight")
+   @Override
+-  public void setVbHeight(SvgView node, float vbHeight) {
+-    node.setVbHeight(vbHeight);
++  public void setVbHeight(ReactViewGroup node, float vbHeight) {
++    ((SvgView) node).setVbHeight(vbHeight);
+   }
+ 
+   @ReactProp(name = "bbWidth")
+-  public void setBbWidth(SvgView node, Dynamic bbWidth) {
+-    node.setBbWidth(bbWidth);
++  public void setBbWidth(ReactViewGroup node, Dynamic bbWidth) {
++    ((SvgView) node).setBbWidth(bbWidth);
+   }
+ 
+   @ReactProp(name = "bbHeight")
+-  public void setBbHeight(SvgView node, Dynamic bbHeight) {
+-    node.setBbHeight(bbHeight);
++  public void setBbHeight(ReactViewGroup node, Dynamic bbHeight) {
++    ((SvgView) node).setBbHeight(bbHeight);
+   }
+ 
+   @ReactProp(name = "align")
+   @Override
+-  public void setAlign(SvgView node, String align) {
+-    node.setAlign(align);
++  public void setAlign(ReactViewGroup node, String align) {
++    ((SvgView) node).setAlign(align);
+   }
+ 
+   @ReactProp(name = "meetOrSlice")
+   @Override
+-  public void setMeetOrSlice(SvgView node, int meetOrSlice) {
+-    node.setMeetOrSlice(meetOrSlice);
+-  }
+-
+-  @ReactProp(name = ViewProps.POINTER_EVENTS)
+-  public void setPointerEvents(SvgView view, @Nullable String pointerEventsStr) {
+-    try {
+-      Class<?> superclass = view.getClass().getSuperclass();
+-      if (superclass != null) {
+-        Method method = superclass.getDeclaredMethod("setPointerEvents", PointerEvents.class);
+-        method.setAccessible(true);
+-        method.invoke(
+-            view, PointerEvents.valueOf(pointerEventsStr.toUpperCase(Locale.US).replace("-", "_")));
+-      }
+-    } catch (IllegalAccessException | InvocationTargetException | NoSuchMethodException e) {
+-      e.printStackTrace();
+-    }
+-  }
+-
+-  @Override
+-  public void setHasTVPreferredFocus(SvgView view, boolean value) {
++  public void setMeetOrSlice(ReactViewGroup node, int meetOrSlice) {
++    ((SvgView) node).setMeetOrSlice(meetOrSlice);
++  }
++
++  @Override
++  public void setHasTVPreferredFocus(ReactViewGroup view, boolean value) {
+     super.setTVPreferredFocus(view, value);
+   }
+ 
+   @Override
+-  public void setBorderBottomColor(SvgView view, @Nullable Integer value) {
++  public void setBorderBottomColor(ReactViewGroup view, @Nullable Integer value) {
+     super.setBorderColor(view, 4, value);
+   }
+ 
+   @Override
+-  public void setNextFocusDown(SvgView view, int value) {
++  public void setNextFocusDown(ReactViewGroup view, int value) {
+     super.nextFocusDown(view, value);
+   }
+ 
+   @Override
+-  public void setBorderRightColor(SvgView view, @Nullable Integer value) {
++  public void setBorderRightColor(ReactViewGroup view, @Nullable Integer value) {
+     super.setBorderColor(view, 2, value);
+   }
+ 
+   @Override
+-  public void setNextFocusRight(SvgView view, int value) {
++  public void setNextFocusRight(ReactViewGroup view, int value) {
+     super.nextFocusRight(view, value);
+   }
+ 
+   @Override
+-  public void setBorderLeftColor(SvgView view, @Nullable Integer value) {
++  public void setBorderLeftColor(ReactViewGroup view, @Nullable Integer value) {
+     super.setBorderColor(view, 1, value);
+   }
+ 
+   @Override
+-  public void setBorderColor(SvgView view, @Nullable Integer value) {
++  public void setBorderColor(ReactViewGroup view, @Nullable Integer value) {
+     super.setBorderColor(view, 0, value);
+   }
+ 
+   @Override
+-  public void setRemoveClippedSubviews(SvgView view, boolean value) {
+-    super.setRemoveClippedSubviews(view, value);
+-  }
+-
+-  @Override
+-  public void setNextFocusForward(SvgView view, int value) {
++  public void setNextFocusForward(ReactViewGroup view, int value) {
+     super.nextFocusForward(view, value);
+   }
+ 
+   @Override
+-  public void setNextFocusUp(SvgView view, int value) {
++  public void setNextFocusUp(ReactViewGroup view, int value) {
+     super.nextFocusUp(view, value);
+   }
+ 
+   @Override
+-  public void setAccessible(SvgView view, boolean value) {
+-    super.setAccessible(view, value);
+-  }
+-
+-  @Override
+-  public void setBorderStartColor(SvgView view, @Nullable Integer value) {
++  public void setBorderStartColor(ReactViewGroup view, @Nullable Integer value) {
+     super.setBorderColor(view, 5, value);
+   }
+ 
+   @Override
+-  public void setBorderEndColor(SvgView view, @Nullable Integer value) {
++  public void setBorderEndColor(ReactViewGroup view, @Nullable Integer value) {
+     super.setBorderColor(view, 6, value);
+   }
+ 
+   @Override
+-  public void setFocusable(SvgView view, boolean value) {
+-    super.setFocusable(view, value);
+-  }
+-
+-  @Override
+-  public void setNativeBackgroundAndroid(SvgView view, @Nullable ReadableMap value) {
++  public void setNativeBackgroundAndroid(ReactViewGroup view, @Nullable ReadableMap value) {
+     super.setNativeBackground(view, value);
+   }
+ 
+   @Override
+-  public void setNativeForegroundAndroid(SvgView view, @Nullable ReadableMap value) {
++  public void setNativeForegroundAndroid(ReactViewGroup view, @Nullable ReadableMap value) {
+     super.setNativeForeground(view, value);
+   }
+ 
+   @Override
+-  public void setBackfaceVisibility(SvgView view, @Nullable String value) {
+-    super.setBackfaceVisibility(view, value);
+-  }
+-
+-  @Override
+-  public void setBorderStyle(SvgView view, @Nullable String value) {
+-    super.setBorderStyle(view, value);
+-  }
+-
+-  @Override
+-  public void setNeedsOffscreenAlphaCompositing(SvgView view, boolean value) {
+-    super.setNeedsOffscreenAlphaCompositing(view, value);
+-  }
+-
+-  @Override
+-  public void setHitSlop(SvgView view, Dynamic hitSlop) {
+-    // we don't call super here since its signature changed in RN 0.69 and we want backwards
+-    // compatibility
+-    switch (hitSlop.getType()) {
+-      case Map:
+-        ReadableMap hitSlopMap = hitSlop.asMap();
+-        view.setHitSlopRect(
+-            new Rect(
+-                hitSlopMap.hasKey("left")
+-                    ? (int) PixelUtil.toPixelFromDIP(hitSlopMap.getDouble("left"))
+-                    : 0,
+-                hitSlopMap.hasKey("top")
+-                    ? (int) PixelUtil.toPixelFromDIP(hitSlopMap.getDouble("top"))
+-                    : 0,
+-                hitSlopMap.hasKey("right")
+-                    ? (int) PixelUtil.toPixelFromDIP(hitSlopMap.getDouble("right"))
+-                    : 0,
+-                hitSlopMap.hasKey("bottom")
+-                    ? (int) PixelUtil.toPixelFromDIP(hitSlopMap.getDouble("bottom"))
+-                    : 0));
+-        break;
+-      case Number:
+-        int hitSlopValue = (int) PixelUtil.toPixelFromDIP(hitSlop.asDouble());
+-        view.setHitSlopRect(new Rect(hitSlopValue, hitSlopValue, hitSlopValue, hitSlopValue));
+-        break;
+-      default:
+-        FLog.w(ReactConstants.TAG, "Invalid type for 'hitSlop' value " + hitSlop.getType());
+-        /* falls through */
+-      case Null:
+-        view.setHitSlopRect(null);
+-        break;
+-    }
+-  }
+-
+-  @Override
+-  public void setBorderTopColor(SvgView view, @Nullable Integer value) {
++  public void setBorderTopColor(ReactViewGroup view, @Nullable Integer value) {
+     super.setBorderColor(view, 3, value);
+   }
+ 
+   @Override
+-  public void setNextFocusLeft(SvgView view, int value) {
++  public void setNextFocusLeft(ReactViewGroup view, int value) {
+     super.nextFocusLeft(view, value);
+   }
+ 
+   @Override
+-  public void setBorderBlockColor(SvgView view, @Nullable Integer value) {
++  public void setBorderBlockColor(ReactViewGroup view, @Nullable Integer value) {
+     super.setBorderColor(view, 9, value);
+   }
+ 
+   @Override
+-  public void setBorderBlockEndColor(SvgView view, @Nullable Integer value) {
++  public void setBorderBlockEndColor(ReactViewGroup view, @Nullable Integer value) {
+     super.setBorderColor(view, 10, value);
+   }
+ 
+   @Override
+-  public void setBorderBlockStartColor(SvgView view, @Nullable Integer value) {
++  public void setBorderBlockStartColor(ReactViewGroup view, @Nullable Integer value) {
+     super.setBorderColor(view, 11, value);
+   }
+ 
+   @Override
+-  public void setBorderRadius(SvgView view, Dynamic rawBorderRadius) {
++  public void setBorderRadius(ReactViewGroup view, Dynamic rawBorderRadius) {
+     super.setBorderRadius(view, 0, rawBorderRadius);
+   }
+ 
+   @Override
+-  public void setBorderTopLeftRadius(SvgView view, Dynamic rawBorderRadius) {
++  public void setBorderTopLeftRadius(ReactViewGroup view, Dynamic rawBorderRadius) {
+     super.setBorderRadius(view, 1, rawBorderRadius);
+   }
+ 
+   @Override
+-  public void setBorderTopRightRadius(SvgView view, Dynamic rawBorderRadius) {
++  public void setBorderTopRightRadius(ReactViewGroup view, Dynamic rawBorderRadius) {
+     super.setBorderRadius(view, 2, rawBorderRadius);
+   }
+ 
+   @Override
+-  public void setBorderBottomRightRadius(SvgView view, Dynamic rawBorderRadius) {
++  public void setBorderBottomRightRadius(ReactViewGroup view, Dynamic rawBorderRadius) {
+     super.setBorderRadius(view, 3, rawBorderRadius);
+   }
+ 
+   @Override
+-  public void setBorderBottomLeftRadius(SvgView view, Dynamic rawBorderRadius) {
++  public void setBorderBottomLeftRadius(ReactViewGroup view, Dynamic rawBorderRadius) {
+     super.setBorderRadius(view, 4, rawBorderRadius);
+   }
+ 
+   @Override
+-  public void setBorderTopStartRadius(SvgView view, Dynamic rawBorderRadius) {
++  public void setBorderTopStartRadius(ReactViewGroup view, Dynamic rawBorderRadius) {
+     super.setBorderRadius(view, 5, rawBorderRadius);
+   }
+ 
+   @Override
+-  public void setBorderTopEndRadius(SvgView view, Dynamic rawBorderRadius) {
++  public void setBorderTopEndRadius(ReactViewGroup view, Dynamic rawBorderRadius) {
+     super.setBorderRadius(view, 6, rawBorderRadius);
+   }
+ 
+   @Override
+-  public void setBorderBottomStartRadius(SvgView view, Dynamic rawBorderRadius) {
++  public void setBorderBottomStartRadius(ReactViewGroup view, Dynamic rawBorderRadius) {
+     super.setBorderRadius(view, 7, rawBorderRadius);
+   }
+ 
+   @Override
+-  public void setBorderBottomEndRadius(SvgView view, Dynamic rawBorderRadius) {
++  public void setBorderBottomEndRadius(ReactViewGroup view, Dynamic rawBorderRadius) {
+     super.setBorderRadius(view, 8, rawBorderRadius);
+   }
+ 
+   @Override
+-  public void setBorderEndEndRadius(SvgView view, Dynamic rawBorderRadius) {
++  public void setBorderEndEndRadius(ReactViewGroup view, Dynamic rawBorderRadius) {
+     super.setBorderRadius(view, 9, rawBorderRadius);
+   }
+ 
+   @Override
+-  public void setBorderEndStartRadius(SvgView view, Dynamic rawBorderRadius) {
++  public void setBorderEndStartRadius(ReactViewGroup view, Dynamic rawBorderRadius) {
+     super.setBorderRadius(view, 10, rawBorderRadius);
+   }
+ 
+   @Override
+-  public void setBorderStartEndRadius(SvgView view, Dynamic rawBorderRadius) {
++  public void setBorderStartEndRadius(ReactViewGroup view, Dynamic rawBorderRadius) {
+     super.setBorderRadius(view, 11, rawBorderRadius);
+   }
+ 
+   @Override
+-  public void setBorderStartStartRadius(SvgView view, Dynamic rawBorderRadius) {
++  public void setBorderStartStartRadius(ReactViewGroup view, Dynamic rawBorderRadius) {
+     super.setBorderRadius(view, 12, rawBorderRadius);
+   }
+diff --git a/android/src/main/java/com/horcrux/svg/SvgPackage.java b/android/src/main/java/com/horcrux/svg/SvgPackage.java
+--- a/android/src/main/java/com/horcrux/svg/SvgPackage.java
++++ b/android/src/main/java/com/horcrux/svg/SvgPackage.java
+@@ -18,5 +18,4 @@
+ import com.facebook.react.bridge.NativeModule;
+ import com.facebook.react.bridge.ReactApplicationContext;
+-import com.facebook.react.common.MapBuilder;
+ import com.facebook.react.module.annotations.ReactModule;
+ import com.facebook.react.module.annotations.ReactModuleList;
+@@ -44,5 +43,5 @@
+   private Map<String, ModuleSpec> getViewManagersMap(final ReactApplicationContext reactContext) {
+     if (mViewManagers == null) {
+-      Map<String, ModuleSpec> specs = MapBuilder.newHashMap();
++      Map<String, ModuleSpec> specs = new HashMap<>();
+       specs.put(
+           GroupViewManager.REACT_CLASS,
+@@ -349,5 +348,5 @@
+       Class<?> reactModuleInfoProviderClass =
+           Class.forName("com.horcrux.svg.SvgPackage$$ReactModuleInfoProvider");
+-      return (ReactModuleInfoProvider) reactModuleInfoProviderClass.newInstance();
++      return (ReactModuleInfoProvider) reactModuleInfoProviderClass.getDeclaredConstructor().newInstance();
+     } catch (ClassNotFoundException e) {
+       // ReactModuleSpecProcessor does not run at build-time. Create this ReactModuleInfoProvider by
+@@ -358,8 +357,7 @@
+           final Map<String, ReactModuleInfo> reactModuleInfoMap = new HashMap<>();
+ 
+-          Class<? extends NativeModule>[] moduleList =
+-              new Class[] {
+-                SvgViewModule.class, RNSVGRenderableManager.class, SvgSoundModule.class,
+-              };
++          List<Class<? extends NativeModule>> moduleList =
++              java.util.Arrays.asList(
++                SvgViewModule.class, RNSVGRenderableManager.class, SvgSoundModule.class);
+ 
+           for (Class<? extends NativeModule> moduleClass : moduleList) {
+@@ -380,5 +378,5 @@
+         }
+       };
+-    } catch (InstantiationException | IllegalAccessException e) {
++    } catch (ReflectiveOperationException e) {
+       throw new RuntimeException(
+           "No ReactModuleInfoProvider for MyPackage$$ReactModuleInfoProvider", e);
+diff --git a/android/src/main/java/com/horcrux/svg/events/SvgLoadEvent.java b/android/src/main/java/com/horcrux/svg/events/SvgLoadEvent.java
+--- a/android/src/main/java/com/horcrux/svg/events/SvgLoadEvent.java
++++ b/android/src/main/java/com/horcrux/svg/events/SvgLoadEvent.java
+@@ -5,5 +5,4 @@
+ import com.facebook.react.bridge.WritableMap;
+ import com.facebook.react.uimanager.events.Event;
+-import com.facebook.react.uimanager.events.RCTEventEmitter;
+ import com.facebook.react.views.imagehelper.ImageSource;
+ 
+@@ -40,8 +39,4 @@
+ 
+   @Override
+-  public void dispatch(RCTEventEmitter rctEventEmitter) {
+-    rctEventEmitter.receiveEvent(getViewTag(), getEventName(), getEventData());
+-  }
+-
+   protected WritableMap getEventData() {
+     WritableMap eventData = Arguments.createMap();
+diff --git a/android/src/main/java/com/horcrux/svg/FeGaussianBlurView.java b/android/src/main/java/com/horcrux/svg/FeGaussianBlurView.java
+--- a/android/src/main/java/com/horcrux/svg/FeGaussianBlurView.java
++++ b/android/src/main/java/com/horcrux/svg/FeGaussianBlurView.java
+@@ -2,10 +2,5 @@
+ 
+ import android.annotation.SuppressLint;
+-import android.content.Context;
+ import android.graphics.Bitmap;
+-import android.renderscript.Allocation;
+-import android.renderscript.Element;
+-import android.renderscript.RenderScript;
+-import android.renderscript.ScriptIntrinsicBlur;
+ import com.facebook.react.bridge.ReactContext;
+ import java.util.HashMap;
+@@ -45,36 +40,70 @@
+   public Bitmap applyFilter(HashMap<String, Bitmap> resultsMap, Bitmap prevResult) {
+     Bitmap source = getSource(resultsMap, prevResult, this.mIn1);
+-    return blur(getContext(), source);
++    return blur(source);
+   }
+ 
+-  private Bitmap blur(Context context, Bitmap bitmap) {
+-    // Android blur radius is much weaker than SVG's, so we need to scale it up.
+-    float stdDeviation = Math.max(mStdDeviationX, mStdDeviationY) * 2;
+-    if (stdDeviation <= 0) return bitmap;
+-    final float maxRadius = 25.0f;
+-    float radius = Math.min(stdDeviation, maxRadius);
++  // SVG filters render into software bitmaps, including on Android 12+ where
++  // RenderEffect requires a hardware canvas. Convolve in premultiplied color
++  // space so transparent edge pixels cannot bleed RGB into the result.
++  private Bitmap blur(Bitmap bitmap) {
++    float radius = Math.min(25f, Math.max(mStdDeviationX, mStdDeviationY) * 2);
++    if (!(radius > 0)) return bitmap;
++    int width = bitmap.getWidth();
++    int height = bitmap.getHeight();
++    int[] pixels = new int[width * height];
++    bitmap.getPixels(pixels, 0, width, 0, 0, width, height);
++    blurPixels(pixels, width, height, radius);
++    return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888);
++  }
+ 
+-    Bitmap outputBitmap = Bitmap.createBitmap(bitmap);
++  static void blurPixels(int[] pixels, int width, int height, float radius) {
++    // Match the radius-to-sigma conversion used by the Android blur intrinsic.
++    int reach = (int) Math.ceil(radius);
++    double sigma = 0.4 * radius + 0.6;
++    float[] kernel = new float[2 * reach + 1];
++    float total = 0;
++    for (int i = -reach; i <= reach; i++) {
++      kernel[i + reach] = (float) Math.exp(-i * i / (2 * sigma * sigma));
++      total += kernel[i + reach];
++    }
++    for (int i = 0; i < kernel.length; i++) kernel[i] /= total;
+ 
+-    // Create a RenderScript with blur
+-    RenderScript rs = RenderScript.create(context);
+-    ScriptIntrinsicBlur blurScript = ScriptIntrinsicBlur.create(rs, Element.U8_4(rs));
+-
+-    // Allocate memory for Renderscript to work with
+-    Allocation tmpIn = Allocation.createFromBitmap(rs, bitmap);
+-    Allocation tmpOut = Allocation.createFromBitmap(rs, outputBitmap);
+-
+-    // Set the radius of the blur, allocation input, and output
+-    blurScript.setRadius(radius);
+-    blurScript.setInput(tmpIn);
+-    blurScript.forEach(tmpOut);
+-
+-    // Copy the allocation output to the output bitmap and release memory
+-    tmpOut.copyTo(outputBitmap);
+-    tmpIn.destroy();
+-    tmpOut.destroy();
+-    rs.destroy();
+-
+-    return Bitmap.createScaledBitmap(outputBitmap, bitmap.getWidth(), bitmap.getHeight(), false);
++    // Each pass transposes its output to keep reads contiguous. Reuse one
++    // floating-point plane for all four channels, rounding only at the end.
++    float[] plane = new float[pixels.length];
++    float[] opacity = new float[pixels.length];
++    for (int shift = 24; shift >= 0; shift -= 8) {
++      for (int y = 0; y < height; y++) {
++        for (int x = 0; x < width; x++) {
++          float sum = 0;
++          for (int k = -reach; k <= reach; k++) {
++            int color = pixels[y * width + Math.max(0, Math.min(width - 1, x + k))];
++            int alpha = color >>> 24;
++            int value = shift == 24 ? alpha : ((color >>> shift) & 255) * alpha;
++            sum += kernel[k + reach] * value;
++          }
++          plane[x * height + y] = sum;
++        }
++      }
++      for (int x = 0; x < width; x++) {
++        for (int y = 0; y < height; y++) {
++          float sum = 0;
++          for (int k = -reach; k <= reach; k++) {
++            sum += kernel[k + reach] * plane[x * height + Math.max(0, Math.min(height - 1, y + k))];
++          }
++          int index = y * width + x;
++          if (shift == 24) {
++            opacity[index] = sum;
++          } else {
++            int value = opacity[index] > 0 ? Math.min(255, Math.round(sum / opacity[index])) : 0;
++            pixels[index] = (pixels[index] & ~(255 << shift)) | (value << shift);
++          }
++        }
++      }
++    }
++    for (int i = 0; i < pixels.length; i++) {
++      int alpha = Math.round(opacity[i]);
++      pixels[i] = alpha == 0 ? 0 : (alpha << 24) | (pixels[i] & 0xffffff);
++    }
+   }
+ }
+diff --git a/android/src/main/java/com/horcrux/svg/SvgView.java b/android/src/main/java/com/horcrux/svg/SvgView.java
+--- a/android/src/main/java/com/horcrux/svg/SvgView.java
++++ b/android/src/main/java/com/horcrux/svg/SvgView.java
+@@ -296,9 +296,10 @@
+   }
+ 
+-  Matrix getCtm() {
+-    return mCanvas.getMatrix();
+-  }
+-
+-  synchronized void drawChildren(final Canvas canvas) {
++  private void drawChildren(Canvas canvas) {
++    drawChildren(canvas, new Matrix());
++  }
++
++  synchronized void drawChildren(final Canvas canvas, Matrix parentTransform) {
++    int saved = canvas.save();
+     mRendered = true;
+     mCanvas = canvas;
+@@ -322,4 +323,6 @@
+     }
+ 
++    Matrix drawTransform = new Matrix();
++    drawTransform.setConcat(parentTransform, mViewBoxMatrix);
+     for (int i = 0; i < getChildCount(); i++) {
+       View node = getChildAt(i);
+@@ -333,5 +336,5 @@
+       if (lNode instanceof VirtualView) {
+         VirtualView node = (VirtualView) lNode;
+-        int count = node.saveAndSetupCanvas(canvas, mViewBoxMatrix);
++        int count = node.saveAndSetupCanvas(canvas, mViewBoxMatrix, drawTransform);
+         node.render(canvas, mPaint, 1f);
+         node.restoreCanvas(canvas, count);
+@@ -342,4 +345,5 @@
+       }
+     }
++    canvas.restoreToCount(saved);
+   }
+ 
+diff --git a/android/src/main/java/com/horcrux/svg/UseView.java b/android/src/main/java/com/horcrux/svg/UseView.java
+--- a/android/src/main/java/com/horcrux/svg/UseView.java
++++ b/android/src/main/java/com/horcrux/svg/UseView.java
+@@ -72,10 +72,14 @@
+ 
+     template.clearCache();
+-    canvas.translate((float) relativeOnWidth(mX), (float) relativeOnHeight(mY));
++    float dx = (float) relativeOnWidth(mX);
++    float dy = (float) relativeOnHeight(mY);
++    canvas.translate(dx, dy);
++    Matrix translated = new Matrix(drawTransform);
++    translated.preTranslate(dx, dy);
+     if (template instanceof RenderableView) {
+       ((RenderableView) template).mergeProperties(this);
+     }
+ 
+-    int count = template.saveAndSetupCanvas(canvas, mCTM);
++    int count = template.saveAndSetupCanvas(canvas, mCTM, translated);
+     clip(canvas, paint);
+ 
+@@ -88,8 +92,7 @@
+     }
+ 
+-    // TODO: replace getMatrix with mCTM when it will be fixed
+     RectF clientRect = new RectF();
+     this.getPath(canvas, paint).computeBounds(clientRect, true);
+-    canvas.getMatrix().mapRect(clientRect);
++    template.drawTransform.mapRect(clientRect);
+     this.setClientRect(clientRect);
+ 
+diff --git a/android/src/main/java/com/horcrux/svg/GroupView.java b/android/src/main/java/com/horcrux/svg/GroupView.java
+--- a/android/src/main/java/com/horcrux/svg/GroupView.java
++++ b/android/src/main/java/com/horcrux/svg/GroupView.java
+@@ -109,5 +109,5 @@
+       // Copy current matrix from original canvas
+       mLayerCanvas.save();
+-      mLayerCanvas.setMatrix(canvas.getMatrix());
++      mLayerCanvas.setMatrix(drawTransform);
+     } else {
+       mLayerCanvas = canvas;
+@@ -130,5 +130,5 @@
+         }
+ 
+-        int count = node.saveAndSetupCanvas(mLayerCanvas, mCTM);
++        int count = node.saveAndSetupCanvas(mLayerCanvas, mCTM, drawTransform);
+         node.render(mLayerCanvas, paint, opacity);
+         RectF r = node.getClientRect();
+@@ -161,5 +161,5 @@
+           }
+         }
+-        svgView.drawChildren(canvas);
++        svgView.drawChildren(canvas, drawTransform);
+         if (svgView.isResponsible()) {
+           svg.enableTouchEvents();
+diff --git a/android/src/main/java/com/horcrux/svg/ForeignObjectView.java b/android/src/main/java/com/horcrux/svg/ForeignObjectView.java
+--- a/android/src/main/java/com/horcrux/svg/ForeignObjectView.java
++++ b/android/src/main/java/com/horcrux/svg/ForeignObjectView.java
+@@ -39,4 +39,5 @@
+     float h = (float) relativeOnHeight(mH);
+     canvas.translate(x, y);
++    drawTransform.preTranslate(x, y);
+     canvas.clipRect(0, 0, w, h);
+     super.draw(canvas, paint, opacity);
+@@ -98,5 +99,5 @@
+         }
+ 
+-        int count = node.saveAndSetupCanvas(canvas, mCTM);
++        int count = node.saveAndSetupCanvas(canvas, mCTM, drawTransform);
+         node.render(canvas, paint, opacity * mOpacity);
+         RectF r = node.getClientRect();
+@@ -116,5 +117,5 @@
+       } else if (child instanceof SvgView) {
+         SvgView svgView = (SvgView) child;
+-        svgView.drawChildren(canvas);
++        svgView.drawChildren(canvas, drawTransform);
+         if (svgView.isResponsible()) {
+           svg.enableTouchEvents();
+diff --git a/android/src/main/java/com/horcrux/svg/SymbolView.java b/android/src/main/java/com/horcrux/svg/SymbolView.java
+--- a/android/src/main/java/com/horcrux/svg/SymbolView.java
++++ b/android/src/main/java/com/horcrux/svg/SymbolView.java
+@@ -76,4 +76,5 @@
+       Matrix viewBoxMatrix = ViewBox.getTransform(vbRect, eRect, mAlign, mMeetOrSlice);
+       canvas.concat(viewBoxMatrix);
++      drawTransform.preConcat(viewBoxMatrix);
+       super.draw(canvas, paint, opacity);
+     }
+diff --git a/android/src/main/java/com/horcrux/svg/MarkerView.java b/android/src/main/java/com/horcrux/svg/MarkerView.java
+--- a/android/src/main/java/com/horcrux/svg/MarkerView.java
++++ b/android/src/main/java/com/horcrux/svg/MarkerView.java
+@@ -116,6 +116,6 @@
+ 
+   void renderMarker(
+-      Canvas canvas, Paint paint, float opacity, RNSVGMarkerPosition position, float strokeWidth) {
+-    int count = saveAndSetupCanvas(canvas, mCTM);
++      Canvas canvas, Paint paint, float opacity, RNSVGMarkerPosition position, float strokeWidth, Matrix parentTransform) {
++    int count = saveAndSetupCanvas(canvas, mCTM, parentTransform);
+ 
+     markerTransform.reset();
+@@ -153,4 +153,5 @@
+ 
+     canvas.concat(markerTransform);
++    drawTransform.preConcat(markerTransform);
+ 
+     drawGroup(canvas, paint, opacity);
+diff --git a/android/src/main/java/com/horcrux/svg/Brush.java b/android/src/main/java/com/horcrux/svg/Brush.java
+--- a/android/src/main/java/com/horcrux/svg/Brush.java
++++ b/android/src/main/java/com/horcrux/svg/Brush.java
+@@ -131,4 +131,5 @@
+       Canvas canvas = new Canvas(bitmap);
+ 
++      mPattern.drawTransform.reset();
+       RectF vbRect = mPattern.getViewBox();
+       if (vbRect != null && vbRect.width() > 0 && vbRect.height() > 0) {
+@@ -137,8 +138,10 @@
+             ViewBox.getTransform(vbRect, eRect, mPattern.mAlign, mPattern.mMeetOrSlice);
+         canvas.concat(mViewBoxMatrix);
++        mPattern.drawTransform.preConcat(mViewBoxMatrix);
+       }
+ 
+       if (mUseContentObjectBoundingBoxUnits) {
+         canvas.scale(width / scale, height / scale);
++        mPattern.drawTransform.preScale(width / scale, height / scale);
+       }
+ 
+diff --git a/android/src/main/java/com/horcrux/svg/FilterView.java b/android/src/main/java/com/horcrux/svg/FilterView.java
+--- a/android/src/main/java/com/horcrux/svg/FilterView.java
++++ b/android/src/main/java/com/horcrux/svg/FilterView.java
+@@ -88,4 +88,5 @@
+       if (node instanceof FilterPrimitiveView) {
+         FilterPrimitiveView currentFilter = (FilterPrimitiveView) node;
++        currentFilter.drawTransform.set(drawTransform);
+         resultBitmap.eraseColor(Color.TRANSPARENT);
+         cropRect =
+diff --git a/android/src/main/java/com/horcrux/svg/FeOffsetView.java b/android/src/main/java/com/horcrux/svg/FeOffsetView.java
+--- a/android/src/main/java/com/horcrux/svg/FeOffsetView.java
++++ b/android/src/main/java/com/horcrux/svg/FeOffsetView.java
+@@ -44,5 +44,5 @@
+     float dy = this.mDy != null ? (float) this.relativeOnHeight(this.mDy) : 0;
+     RectF frame = new RectF(0, 0, dx, dy);
+-    this.getSvgView().getCtm().mapRect(frame);
++    drawTransform.mapRect(frame);
+     dx = frame.left < 0 ? frame.left : frame.width();
+     dy = frame.top < 0 ? frame.top : frame.height();
