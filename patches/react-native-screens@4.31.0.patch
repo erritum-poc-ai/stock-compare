@@ -271,19 +271,78 @@ diff --git a/android/src/main/java/com/swmansion/rnscreens/gamma/modals/dimmingv
 diff --git a/android/src/main/java/com/swmansion/rnscreens/gamma/modals/formsheet/FormSheetContentView.kt b/android/src/main/java/com/swmansion/rnscreens/gamma/modals/formsheet/FormSheetContentView.kt
 --- a/android/src/main/java/com/swmansion/rnscreens/gamma/modals/formsheet/FormSheetContentView.kt
 +++ b/android/src/main/java/com/swmansion/rnscreens/gamma/modals/formsheet/FormSheetContentView.kt
-@@ -15,5 +15,4 @@
+@@ -9,5 +9,4 @@
+ import com.facebook.react.bridge.UIManagerListener
+ import com.facebook.react.common.annotations.UnstableReactNativeAPI
+-import com.facebook.react.config.ReactFeatureFlags
+ import com.facebook.react.uimanager.JSPointerDispatcher
+ import com.facebook.react.uimanager.JSTouchDispatcher
+@@ -15,5 +14,4 @@
  import com.facebook.react.uimanager.ThemedReactContext
  import com.facebook.react.uimanager.UIManagerHelper
 -import com.facebook.react.uimanager.common.UIManagerType
  import com.facebook.react.uimanager.events.EventDispatcher
  import com.facebook.react.views.view.ReactViewGroup
-@@ -37,5 +36,5 @@
+@@ -34,16 +32,10 @@
+         get() = context as ThemedReactContext
+     private val jsTouchDispatcher = JSTouchDispatcher(this)
+-    private var jsPointerDispatcher: JSPointerDispatcher? = null
++    private val jsPointerDispatcher = JSPointerDispatcher(this)
  
      private val eventDispatcher: EventDispatcher?
 -        get() = UIManagerHelper.getEventDispatcher(themedReactContext, UIManagerType.FABRIC)
 +        get() = UIManagerHelper.getEventDispatcher(themedReactContext)
  
      private var isWaitingForFabricMount = false
+-
+-    init {
+-        if (ReactFeatureFlags.dispatchPointerEvents) {
+-            jsPointerDispatcher = JSPointerDispatcher(this)
+-        }
+-    }
+ 
+     override fun onAttachedToWindow() {
+@@ -111,5 +103,5 @@
+         eventDispatcher?.let { eventDispatcher ->
+             jsTouchDispatcher.handleTouchEvent(event, eventDispatcher, themedReactContext)
+-            jsPointerDispatcher?.handleMotionEvent(event, eventDispatcher, true)
++            jsPointerDispatcher.handleMotionEvent(event, eventDispatcher, true)
+         }
+         return super.onInterceptTouchEvent(event)
+@@ -120,5 +112,5 @@
+         eventDispatcher?.let { eventDispatcher ->
+             jsTouchDispatcher.handleTouchEvent(event, eventDispatcher, themedReactContext)
+-            jsPointerDispatcher?.handleMotionEvent(event, eventDispatcher, false)
++            jsPointerDispatcher.handleMotionEvent(event, eventDispatcher, false)
+         }
+         super.onTouchEvent(event)
+@@ -129,10 +121,10 @@
+ 
+     override fun onInterceptHoverEvent(event: MotionEvent): Boolean {
+-        eventDispatcher?.let { jsPointerDispatcher?.handleMotionEvent(event, it, true) }
++        eventDispatcher?.let { jsPointerDispatcher.handleMotionEvent(event, it, true) }
+         return super.onInterceptHoverEvent(event)
+     }
+ 
+     override fun onHoverEvent(event: MotionEvent): Boolean {
+-        eventDispatcher?.let { jsPointerDispatcher?.handleMotionEvent(event, it, false) }
++        eventDispatcher?.let { jsPointerDispatcher.handleMotionEvent(event, it, false) }
+         return super.onHoverEvent(event)
+     }
+@@ -144,5 +136,5 @@
+         eventDispatcher?.let { eventDispatcher ->
+             jsTouchDispatcher.onChildStartedNativeGesture(ev, eventDispatcher, themedReactContext)
+-            jsPointerDispatcher?.onChildStartedNativeGesture(childView, ev, eventDispatcher)
++            jsPointerDispatcher.onChildStartedNativeGesture(childView, ev, eventDispatcher)
+         }
+     }
+@@ -153,5 +145,5 @@
+     ) {
+         eventDispatcher?.let { jsTouchDispatcher.onChildEndedNativeGesture(ev, it) }
+-        jsPointerDispatcher?.onChildEndedNativeGesture()
++        jsPointerDispatcher.onChildEndedNativeGesture()
+     }
+ 
 diff --git a/android/src/main/java/com/swmansion/rnscreens/gamma/modals/formsheet/FormSheetHostViewManager.kt b/android/src/main/java/com/swmansion/rnscreens/gamma/modals/formsheet/FormSheetHostViewManager.kt
 --- a/android/src/main/java/com/swmansion/rnscreens/gamma/modals/formsheet/FormSheetHostViewManager.kt
 +++ b/android/src/main/java/com/swmansion/rnscreens/gamma/modals/formsheet/FormSheetHostViewManager.kt
@@ -378,3 +437,38 @@ diff --git a/android/src/main/java/com/swmansion/rnscreens/ScreenWindowTraits.kt
 +                        .build()
                  }
              }
+diff --git a/android/src/main/java/com/swmansion/rnscreens/safearea/SafeAreaView.kt b/android/src/main/java/com/swmansion/rnscreens/safearea/SafeAreaView.kt
+--- a/android/src/main/java/com/swmansion/rnscreens/safearea/SafeAreaView.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/safearea/SafeAreaView.kt
+@@ -106,6 +106,5 @@
+         }
+ 
+-        var shouldConsumeDisplayCutout = false
+-        var consumedInsets =
++        return
+             WindowInsetsCompat
+                 .Builder(insets)
+@@ -125,5 +124,9 @@
+                                 ),
+                             )
+-                        shouldConsumeDisplayCutout = consumedDisplayCutoutInsets == Insets.NONE
++                        // API 29 can clear the cutout via Builder. On API 28 preserve the
++                        // original cutout for descendants instead of consuming unrelated insets.
++                        if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q && consumedDisplayCutoutInsets == Insets.NONE) {
++                            setDisplayCutout(null)
++                        }
+ 
+                         setInsets(
+@@ -137,12 +140,4 @@
+                     }
+                 }.build()
+-
+-        // On Android versions prior to R, setInsets(WindowInsetsCompat.Type.displayCutout(), ...)
+-        // does not work. We need to use previous API.
+-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R && shouldConsumeDisplayCutout) {
+-            consumedInsets = consumedInsets.consumeDisplayCutout()
+-        }
+-
+-        return consumedInsets
+     }
+ 

@@ -276,6 +276,51 @@ jobs:
           restore-keys: |
             gradle-tasks-v1-ccache-android-v2-
             setup-java-Linux-x64-gradle-
+      - name: Add emulator-only Android bridge checks to the comparison screen
+        if: github.event_name == 'pull_request'
+        working-directory: apps/client
+        run: |
+          cat >src/app/index.tsx <<'PROBE'
+          import { requireNativeModule } from 'expo';
+          import { useEffect, useState } from 'react';
+          import { Text, View } from 'react-native';
+          import Svg, { Circle, Defs, FeGaussianBlur, Filter, G } from 'react-native-svg';
+          import CompareScreen from '../CompareScreen';
+
+          async function testBridge() {
+            const fs = requireNativeModule('FileSystem');
+            const file = new fs.FileSystemFile(fs.cacheDirectory + 'bridge-test.bin');
+            file.create({overwrite: true});
+            try {
+              const input = new Uint8Array([42, 0, 127, 128, 255, 43]);
+              file.writeSync(input.subarray(1, 5));
+              if (Array.from(file.bytesSync()).join() !== '0,127,128,255') throw Error('sync bytes');
+              await file.write(input.buffer);
+              if (Array.from(await file.bytes()).join() !== '42,0,127,128,255,43') throw Error('async bytes');
+              await file.write('expo');
+              if (file.textSync() !== 'expo') throw Error('string write');
+            } finally {
+              file.delete();
+            }
+          }
+
+          export default function Smoke() {
+            const [status, setStatus] = useState('Checking native modules');
+            useEffect(() => {
+              testBridge().then(() => setStatus('Bridge verified'), error => setStatus('Bridge failed ' + error));
+            }, []);
+            return <View style={{flex: 1}}>
+              <Text style={{marginTop: 52}}>{status}</Text>
+              <Svg width={64} height={64} viewBox="0 0 32 32">
+                <Defs><Filter id="blur"><FeGaussianBlur stdDeviation={1} /></Filter></Defs>
+                <G opacity={0.7} transform="translate(2 2)">
+                  <Circle cx={14} cy={14} r={8} fill="#2266cc" filter="url(#blur)" />
+                </G>
+              </Svg>
+              <CompareScreen />
+            </View>;
+          }
+          PROBE
       - name: Compile Android release variant with development signing
         working-directory: apps/client/android
         run: |
@@ -302,7 +347,13 @@ jobs:
             "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest print "$apk" |
               python3 -c '
           import sys
+          import zipfile
           import xml.etree.ElementTree as ET
+          # Reject precompiled modules that still link against the removed JNI class.
+          with zipfile.ZipFile(sys.argv[1]) as apk:
+              for entry in apk.namelist():
+                  if entry.endswith(".dex") and b"Lexpo/modules/kotlin/jni/NativeArrayBuffer;" in apk.read(entry):
+                      sys.exit(f"Stale Expo buffer reference in {entry}")
           android = "{http://schemas.android.com/apk/res/android}"
           root = ET.parse(sys.stdin).getroot()
           entries = root.findall("./application/meta-data")
@@ -320,7 +371,7 @@ jobs:
               or providers[0].get(android + "grantUriPermissions") != "true"
           ):
               sys.exit("Unexpected Expo FileSystem provider configuration")
-          '
+          ' "$apk"
           done
       - name: Smoke test Android release startup on an emulator
         if: github.event_name == 'pull_request'
@@ -328,20 +379,29 @@ jobs:
         working-directory: apps/client/android
         run: |
           set -euo pipefail
-          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip -o "$RUNNER_TEMP/android-cli.zip"
+          echo "c71a5ad028f8cd0ed744b0876beb0007f93d082a7ba3e215685bb2b6420da9d3  $RUNNER_TEMP/android-cli.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/android-cli.zip" -d "$RUNNER_TEMP/cli"
+          mv "$RUNNER_TEMP/cli/cmdline-tools" "$ANDROID_HOME/cmdline-tools/stock-cli"
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$ANDROID_HOME/cmdline-tools/stock-cli/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$JAVA_HOME/bin:$PATH"
           if [[ ! -w /dev/kvm ]]; then
             sudo chgrp "$(id -gn)" /dev/kvm
             sudo chmod g+rw /dev/kvm
           fi
           system_image='system-images;android-35;google_apis;x86_64'
-          sdkmanager --install "$system_image" emulator
-          echo no | avdmanager create avd --name stock --package "$system_image" --device pixel_6
+          sdkmanager --sdk_root="$ANDROID_HOME" --install "$system_image" emulator
+          echo no | avdmanager create avd --name stock --package "$system_image" --device pixel_6 --path "$ANDROID_AVD_HOME/stock.avd"
+          avdmanager list avd
+          emulator -list-avds | grep -Fx stock
           emulator -avd stock -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -no-snapshot -no-metrics >"$RUNNER_TEMP/emulator.log" 2>&1 &
           pid=$!
           cleanup() {
             if [[ $? -ne 0 ]]; then
               tail -40 "$RUNNER_TEMP/emulator.log"
-              adb logcat -d -b crash | tail -100
+              timeout 10 adb logcat -d -b crash | tail -100
             fi
             kill "$pid" || true
           }
@@ -357,8 +417,13 @@ jobs:
           for i in {1..15}; do
             sleep 3
             adb shell uiautomator dump /sdcard/stock.xml || continue
-            if adb exec-out cat /sdcard/stock.xml | grep -F 'Compare total return' > /dev/null; then
-              echo "Comparison screen rendered on API 35."
+            adb exec-out cat /sdcard/stock.xml > "$RUNNER_TEMP/screen.xml"
+            if grep -q 'Bridge failed' "$RUNNER_TEMP/screen.xml"; then
+              cat "$RUNNER_TEMP/screen.xml"
+              exit 1
+            fi
+            if grep -q 'Compare total return' "$RUNNER_TEMP/screen.xml" && grep -q 'Bridge verified' "$RUNNER_TEMP/screen.xml"; then
+              echo "Binary writes, string write and comparison screen verified on API 35."
               exit 0
             fi
           done

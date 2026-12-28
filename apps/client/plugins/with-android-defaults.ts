@@ -30,8 +30,12 @@ const withAndroidDefaults: ConfigPlugin = (config) => {
     mod.modResults = mod.modResults.filter(
       (entry) =>
         entry.type !== 'property' ||
-        !['android.builtInKotlin', 'android.newDsl'].includes(entry.key),
+        !['android.builtInKotlin', 'android.newDsl', 'expo.core.buildFromSource'].includes(
+          entry.key,
+        ),
     );
+    // The Kotlin and C++ buffer bindings must be built from the same sources.
+    mod.modResults.push({ type: 'property', key: 'expo.core.buildFromSource', value: 'true' });
     return mod;
   });
   config = withProjectBuildGradle(config, (mod) => {

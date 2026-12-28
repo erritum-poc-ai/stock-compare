@@ -53,37 +53,64 @@ diff --git a/android/src/main/java/expo/modules/fetch/NativeResponse.kt b/androi
 diff --git a/android/src/main/java/expo/modules/ExpoModulesPackage.kt b/android/src/main/java/expo/modules/ExpoModulesPackage.kt
 --- a/android/src/main/java/expo/modules/ExpoModulesPackage.kt
 +++ b/android/src/main/java/expo/modules/ExpoModulesPackage.kt
-@@ -4,7 +4,4 @@
+@@ -3,5 +3,11 @@
+ import android.util.Log
  
++import com.facebook.react.BaseReactPackage
  import com.facebook.react.ReactPackage
--import com.facebook.react.bridge.NativeModule
--import com.facebook.react.bridge.ReactApplicationContext
--import com.facebook.react.uimanager.ViewManager
- 
- import expo.modules.adapters.react.ModuleRegistryAdapter
-@@ -14,6 +11,8 @@
++import com.facebook.react.module.model.ReactModuleInfo
++import com.facebook.react.module.model.ReactModuleInfoProvider
++import expo.modules.adapters.react.ModuleRegistryReadyNotifier
++import expo.modules.adapters.react.NativeModulesProxy
++import expo.modules.kotlin.ExpoBridgeModule
+ import com.facebook.react.bridge.NativeModule
+ import com.facebook.react.bridge.ReactApplicationContext
+@@ -14,5 +20,5 @@
  import java.lang.Exception
  
 -class ExpoModulesPackage : ReactPackage {
--  val moduleRegistryAdapter = ModuleRegistryAdapter(packageList)
-+class ExpoModulesPackage private constructor(
-+  val moduleRegistryAdapter: ModuleRegistryAdapter
-+) : ReactPackage by moduleRegistryAdapter {
-+  constructor() : this(ModuleRegistryAdapter(packageList))
++class ExpoModulesPackage : BaseReactPackage() {
+   val moduleRegistryAdapter = ModuleRegistryAdapter(packageList)
  
-   companion object {
-@@ -31,11 +30,3 @@
-     }
+@@ -32,6 +38,36 @@
    }
--
+ 
 -  override fun createNativeModules(reactContext: ReactApplicationContext): List<NativeModule> {
 -    return moduleRegistryAdapter.createNativeModules(reactContext)
--  }
--
--  override fun createViewManagers(reactContext: ReactApplicationContext): List<ViewManager<*, *>> {
--    return moduleRegistryAdapter.createViewManagers(reactContext)
--  }
- }
++  private val nestedPackages = packageList.filterIsInstance<ReactPackage>().map {
++    require(it is BaseReactPackage) { "Migrate nested Expo package ${it.javaClass.name} to BaseReactPackage" }
++    it
++  }
++
++  // All three modules share a registry. Keep its proxy alive for ExpoBridgeModule,
++  // and rebuild the group if React recreates its application context.
++  private var moduleContext: ReactApplicationContext? = null
++  private var modules = emptyMap<String, NativeModule>()
++
++  @Synchronized
++  override fun getModule(name: String, reactContext: ReactApplicationContext): NativeModule? {
++    if (moduleContext !== reactContext) {
++      modules = moduleRegistryAdapter.createNativeModules(reactContext).associateBy { it.name }
++      moduleContext = reactContext
++    }
++    return modules[name] ?: nestedPackages.firstNotNullOfOrNull { it.getModule(name, reactContext) }
++  }
++
++  override fun getReactModuleInfoProvider() = ReactModuleInfoProvider {
++    val classes = mapOf(
++      "NativeUnimoduleProxy" to NativeModulesProxy::class.java,
++      "ModuleRegistryReadyNotifier" to ModuleRegistryReadyNotifier::class.java,
++      "ExpoModulesCore" to ExpoBridgeModule::class.java
++    )
++    val info = classes.mapValuesTo(linkedMapOf()) { (name, type) ->
++      ReactModuleInfo(name, type.name, false, true, false, ReactModuleInfo.classIsTurboModule(type))
++    }
++    for (pkg in nestedPackages) {
++      info.putAll(pkg.getReactModuleInfoProvider().getReactModuleInfos())
++    }
++    info
+   }
+ 
 diff --git a/android/src/main/java/expo/modules/ReactActivityDelegateWrapper.kt b/android/src/main/java/expo/modules/ReactActivityDelegateWrapper.kt
 --- a/android/src/main/java/expo/modules/ReactActivityDelegateWrapper.kt
 +++ b/android/src/main/java/expo/modules/ReactActivityDelegateWrapper.kt
