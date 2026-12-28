@@ -1,0 +1,247 @@
+diff --git a/android/src/main/java/com/swmansion/rnscreens/RNScreensPackage.kt b/android/src/main/java/com/swmansion/rnscreens/RNScreensPackage.kt
+--- a/android/src/main/java/com/swmansion/rnscreens/RNScreensPackage.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/RNScreensPackage.kt
+@@ -68,9 +68,9 @@
+ 
+     override fun getModule(
+-        s: String,
+-        reactApplicationContext: ReactApplicationContext,
++        name: String,
++        reactContext: ReactApplicationContext,
+     ): NativeModule? {
+-        when (s) {
+-            ScreensModule.NAME -> return ScreensModule(reactApplicationContext)
++        when (name) {
++            ScreensModule.NAME -> return ScreensModule(reactContext)
+         }
+         return null
+@@ -86,5 +86,4 @@
+                     false, // canOverrideExistingModule
+                     false, // needsEagerInit
+-                    true, // hasConstants
+                     false, // isCxxModule
+                     true, // isTurboModule
+diff --git a/android/src/main/java/com/swmansion/rnscreens/Screen.kt b/android/src/main/java/com/swmansion/rnscreens/Screen.kt
+--- a/android/src/main/java/com/swmansion/rnscreens/Screen.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/Screen.kt
+@@ -58,5 +58,5 @@
+ 
+     val reactEventDispatcher: EventDispatcher?
+-        get() = UIManagerHelper.getEventDispatcherForReactTag(reactContext, id)
++        get() = UIManagerHelper.getEventDispatcher(reactContext)
+ 
+     var fragmentWrapper: ScreenFragmentWrapper? = null
+@@ -523,5 +523,5 @@
+         val surfaceId = UIManagerHelper.getSurfaceId(screenContext)
+         UIManagerHelper
+-            .getEventDispatcherForReactTag(screenContext, id)
++            .getEventDispatcher(screenContext)
+             ?.dispatchEvent(
+                 HeaderHeightChangeEvent(
+diff --git a/android/src/main/java/com/swmansion/rnscreens/ScreenContainer.kt b/android/src/main/java/com/swmansion/rnscreens/ScreenContainer.kt
+--- a/android/src/main/java/com/swmansion/rnscreens/ScreenContainer.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/ScreenContainer.kt
+@@ -250,5 +250,5 @@
+             val surfaceId = UIManagerHelper.getSurfaceId(context)
+             UIManagerHelper
+-                .getEventDispatcherForReactTag(context as ReactContext, screen.id)
++                .getEventDispatcher(context as ReactContext)
+                 ?.dispatchEvent(ScreenDismissedEvent(surfaceId, screen.id))
+         }
+@@ -260,5 +260,5 @@
+             val surfaceId = UIManagerHelper.getSurfaceId(context)
+             UIManagerHelper
+-                .getEventDispatcherForReactTag(context as ReactContext, top.id)
++                .getEventDispatcher(context as ReactContext)
+                 ?.dispatchEvent(ScreenDismissedEvent(surfaceId, top.id))
+         }
+diff --git a/android/src/main/java/com/swmansion/rnscreens/ScreenFragment.kt b/android/src/main/java/com/swmansion/rnscreens/ScreenFragment.kt
+--- a/android/src/main/java/com/swmansion/rnscreens/ScreenFragment.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/ScreenFragment.kt
+@@ -231,5 +231,5 @@
+                 val screenContext = screen.context as ReactContext
+                 val eventDispatcher: EventDispatcher? =
+-                    UIManagerHelper.getEventDispatcherForReactTag(screenContext, screen.id)
++                    UIManagerHelper.getEventDispatcher(screenContext)
+                 eventDispatcher?.dispatchEvent(lifecycleEvent)
+                 fragmentWrapper.dispatchLifecycleEventInChildContainers(event)
+@@ -248,5 +248,5 @@
+         val surfaceId = UIManagerHelper.getSurfaceId(screenContext)
+         UIManagerHelper
+-            .getEventDispatcherForReactTag(screenContext, screen.id)
++            .getEventDispatcher(screenContext)
+             ?.dispatchEvent(HeaderBackButtonClickedEvent(surfaceId, screen.id))
+     }
+@@ -264,5 +264,5 @@
+                 val screenContext = screen.context as ReactContext
+                 UIManagerHelper
+-                    .getEventDispatcherForReactTag(screenContext, screen.id)
++                    .getEventDispatcher(screenContext)
+                     ?.dispatchEvent(
+                         ScreenTransitionProgressEvent(
+@@ -340,5 +340,5 @@
+                 val surfaceId = UIManagerHelper.getSurfaceId(screenContext)
+                 UIManagerHelper
+-                    .getEventDispatcherForReactTag(screenContext, screen.id)
++                    .getEventDispatcher(screenContext)
+                     ?.dispatchEvent(ScreenDismissedEvent(surfaceId, screen.id))
+             }
+diff --git a/android/src/main/java/com/swmansion/rnscreens/ScreenStack.kt b/android/src/main/java/com/swmansion/rnscreens/ScreenStack.kt
+--- a/android/src/main/java/com/swmansion/rnscreens/ScreenStack.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/ScreenStack.kt
+@@ -118,5 +118,5 @@
+         val surfaceId = UIManagerHelper.getSurfaceId(this)
+         UIManagerHelper
+-            .getEventDispatcherForReactTag((context as ReactContext), id)
++            .getEventDispatcher((context as ReactContext))
+             ?.dispatchEvent(StackFinishTransitioningEvent(surfaceId, id))
+     }
+diff --git a/android/src/main/java/com/swmansion/rnscreens/ScreenStackFragment.kt b/android/src/main/java/com/swmansion/rnscreens/ScreenStackFragment.kt
+--- a/android/src/main/java/com/swmansion/rnscreens/ScreenStackFragment.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/ScreenStackFragment.kt
+@@ -181,5 +181,5 @@
+             val surfaceId = UIManagerHelper.getSurfaceId(reactContext)
+             UIManagerHelper
+-                .getEventDispatcherForReactTag(reactContext, screen.id)
++                .getEventDispatcher(reactContext)
+                 ?.dispatchEvent(ScreenDismissedEvent(surfaceId, screen.id))
+         }
+diff --git a/android/src/main/java/com/swmansion/rnscreens/ScreenStackHeaderConfig.kt b/android/src/main/java/com/swmansion/rnscreens/ScreenStackHeaderConfig.kt
+--- a/android/src/main/java/com/swmansion/rnscreens/ScreenStackHeaderConfig.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/ScreenStackHeaderConfig.kt
+@@ -202,5 +202,5 @@
+         val surfaceId = UIManagerHelper.getSurfaceId(this)
+         UIManagerHelper
+-            .getEventDispatcherForReactTag(context as ReactContext, id)
++            .getEventDispatcher(context as ReactContext)
+             ?.dispatchEvent(HeaderAttachedEvent(surfaceId, id))
+         onUpdate()
+@@ -212,5 +212,5 @@
+         val surfaceId = UIManagerHelper.getSurfaceId(this)
+         UIManagerHelper
+-            .getEventDispatcherForReactTag(context as ReactContext, id)
++            .getEventDispatcher(context as ReactContext)
+             ?.dispatchEvent(HeaderDetachedEvent(surfaceId, id))
+     }
+diff --git a/android/src/main/java/com/swmansion/rnscreens/ScreensModule.kt b/android/src/main/java/com/swmansion/rnscreens/ScreensModule.kt
+--- a/android/src/main/java/com/swmansion/rnscreens/ScreensModule.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/ScreensModule.kt
+@@ -103,5 +103,5 @@
+         val coalescingKey = ScreenFragment.getCoalescingKey(progressFloat)
+         UIManagerHelper
+-            .getEventDispatcherForReactTag(reactContext, topScreenId)
++            .getEventDispatcher(reactContext)
+             ?.dispatchEvent(
+                 ScreenTransitionProgressEvent(
+diff --git a/android/src/main/java/com/swmansion/rnscreens/SearchBarManager.kt b/android/src/main/java/com/swmansion/rnscreens/SearchBarManager.kt
+--- a/android/src/main/java/com/swmansion/rnscreens/SearchBarManager.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/SearchBarManager.kt
+@@ -123,5 +123,5 @@
+         shouldShowHintSearchIcon: Boolean,
+     ) {
+-        view.shouldShowHintSearchIcon = shouldShowHintSearchIcon ?: true
++        view.shouldShowHintSearchIcon = shouldShowHintSearchIcon
+     }
+ 
+diff --git a/android/src/main/java/com/swmansion/rnscreens/SearchBarView.kt b/android/src/main/java/com/swmansion/rnscreens/SearchBarView.kt
+--- a/android/src/main/java/com/swmansion/rnscreens/SearchBarView.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/SearchBarView.kt
+@@ -135,5 +135,5 @@
+     private fun sendEvent(event: Event<*>) {
+         val eventDispatcher: EventDispatcher? =
+-            UIManagerHelper.getEventDispatcherForReactTag(context as ReactContext, id)
++            UIManagerHelper.getEventDispatcher(context as ReactContext)
+         eventDispatcher?.dispatchEvent(event)
+     }
+diff --git a/android/src/main/java/com/swmansion/rnscreens/bottomsheet/DimmingView.kt b/android/src/main/java/com/swmansion/rnscreens/bottomsheet/DimmingView.kt
+--- a/android/src/main/java/com/swmansion/rnscreens/bottomsheet/DimmingView.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/bottomsheet/DimmingView.kt
+@@ -68,11 +68,11 @@
+ 
+     override fun reactTagForTouch(
+-        x: Float,
+-        y: Float,
++        touchX: Float,
++        touchY: Float,
+     ): Int = throw IllegalStateException("[RNScreens] $TAG should never be asked for the view tag!")
+ 
+     override fun interceptsTouchEvent(
+-        x: Float,
+-        y: Float,
++        touchX: Float,
++        touchY: Float,
+     ) = blockGestures
+ 
+diff --git a/android/src/main/java/com/swmansion/rnscreens/gamma/common/event/BaseEventEmitter.kt b/android/src/main/java/com/swmansion/rnscreens/gamma/common/event/BaseEventEmitter.kt
+--- a/android/src/main/java/com/swmansion/rnscreens/gamma/common/event/BaseEventEmitter.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/gamma/common/event/BaseEventEmitter.kt
+@@ -10,5 +10,5 @@
+ ) {
+     protected val reactEventDispatcher: EventDispatcher =
+-        checkNotNull(UIManagerHelper.getEventDispatcherForReactTag(reactContext, viewTag)) {
++        checkNotNull(UIManagerHelper.getEventDispatcher(reactContext)) {
+             "[RNScreens] Nullish event dispatcher for view with tag: $viewTag"
+         }
+diff --git a/android/src/main/java/com/swmansion/rnscreens/gamma/modals/dimmingview/DimmingView.kt b/android/src/main/java/com/swmansion/rnscreens/gamma/modals/dimmingview/DimmingView.kt
+--- a/android/src/main/java/com/swmansion/rnscreens/gamma/modals/dimmingview/DimmingView.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/gamma/modals/dimmingview/DimmingView.kt
+@@ -62,11 +62,11 @@
+ 
+     override fun reactTagForTouch(
+-        x: Float,
+-        y: Float,
++        touchX: Float,
++        touchY: Float,
+     ): Int = throw IllegalStateException("[RNScreens] $TAG should never be asked for the view tag!")
+ 
+     override fun interceptsTouchEvent(
+-        x: Float,
+-        y: Float,
++        touchX: Float,
++        touchY: Float,
+     ) = blockGestures
+ 
+diff --git a/android/src/main/java/com/swmansion/rnscreens/gamma/modals/formsheet/FormSheetContentView.kt b/android/src/main/java/com/swmansion/rnscreens/gamma/modals/formsheet/FormSheetContentView.kt
+--- a/android/src/main/java/com/swmansion/rnscreens/gamma/modals/formsheet/FormSheetContentView.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/gamma/modals/formsheet/FormSheetContentView.kt
+@@ -15,5 +15,4 @@
+ import com.facebook.react.uimanager.ThemedReactContext
+ import com.facebook.react.uimanager.UIManagerHelper
+-import com.facebook.react.uimanager.common.UIManagerType
+ import com.facebook.react.uimanager.events.EventDispatcher
+ import com.facebook.react.views.view.ReactViewGroup
+@@ -37,5 +36,5 @@
+ 
+     private val eventDispatcher: EventDispatcher?
+-        get() = UIManagerHelper.getEventDispatcher(themedReactContext, UIManagerType.FABRIC)
++        get() = UIManagerHelper.getEventDispatcher(themedReactContext)
+ 
+     private var isWaitingForFabricMount = false
+diff --git a/android/src/main/java/com/swmansion/rnscreens/gamma/modals/formsheet/FormSheetHostViewManager.kt b/android/src/main/java/com/swmansion/rnscreens/gamma/modals/formsheet/FormSheetHostViewManager.kt
+--- a/android/src/main/java/com/swmansion/rnscreens/gamma/modals/formsheet/FormSheetHostViewManager.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/gamma/modals/formsheet/FormSheetHostViewManager.kt
+@@ -36,7 +36,7 @@
+     override fun removeView(
+         parent: FormSheetHost,
+-        child: View,
++        view: View,
+     ) {
+-        parent.unmountReactSubview(child)
++        parent.unmountReactSubview(view)
+     }
+ 
+diff --git a/android/src/main/java/com/swmansion/rnscreens/gamma/tabs/host/TabsHostViewManager.kt b/android/src/main/java/com/swmansion/rnscreens/gamma/tabs/host/TabsHostViewManager.kt
+--- a/android/src/main/java/com/swmansion/rnscreens/gamma/tabs/host/TabsHostViewManager.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/gamma/tabs/host/TabsHostViewManager.kt
+@@ -42,8 +42,8 @@
+     override fun removeView(
+         parent: TabsHost,
+-        child: View,
++        view: View,
+     ) {
+-        require(child is TabsScreen) { "[RNScreens] Attempt to detach child that is not of type ${TabsScreen::javaClass.name}" }
+-        parent.unmountReactSubview(child)
++        require(view is TabsScreen) { "[RNScreens] Attempt to detach view that is not of type ${TabsScreen::javaClass.name}" }
++        parent.unmountReactSubview(view)
+     }
+ 

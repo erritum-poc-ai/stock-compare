@@ -1,0 +1,20 @@
+diff --git a/android/src/main/AndroidManifest.xml b/android/src/main/AndroidManifest.xml
+--- a/android/src/main/AndroidManifest.xml
++++ b/android/src/main/AndroidManifest.xml
+@@ -1,5 +1,4 @@
+ 
+ <manifest
+-	xmlns:android="http://schemas.android.com/apk/res/android"
+-  package="com.th3rdwave.safeareacontext">
++	xmlns:android="http://schemas.android.com/apk/res/android">
+ </manifest>
+diff --git a/android/src/main/java/com/th3rdwave/safeareacontext/SafeAreaProviderManager.kt b/android/src/main/java/com/th3rdwave/safeareacontext/SafeAreaProviderManager.kt
+--- a/android/src/main/java/com/th3rdwave/safeareacontext/SafeAreaProviderManager.kt
++++ b/android/src/main/java/com/th3rdwave/safeareacontext/SafeAreaProviderManager.kt
+@@ -44,5 +44,5 @@
+   val reactContext = view.context as ReactContext
+   val reactTag = view.id
+-  UIManagerHelper.getEventDispatcherForReactTag(reactContext, reactTag)
++  UIManagerHelper.getEventDispatcher(reactContext)
+       ?.dispatchEvent(
+           InsetsChangeEvent(

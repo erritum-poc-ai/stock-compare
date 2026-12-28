@@ -1,0 +1,10 @@
+diff --git a/android/src/main/java/com/swmansion/gesturehandler/core/GestureHandlerOrchestrator.kt b/android/src/main/java/com/swmansion/gesturehandler/core/GestureHandlerOrchestrator.kt
+--- a/android/src/main/java/com/swmansion/gesturehandler/core/GestureHandlerOrchestrator.kt
++++ b/android/src/main/java/com/swmansion/gesturehandler/core/GestureHandlerOrchestrator.kt
+@@ -275,5 +275,5 @@
+ 
+     if (handler.cancelsJSResponder) {
+-      onJSResponderCancelListener?.onCancelJSResponderRequested(handler)
++      onJSResponderCancelListener.onCancelJSResponderRequested(handler)
+     }
+ 

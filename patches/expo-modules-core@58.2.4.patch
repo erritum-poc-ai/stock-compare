@@ -1,0 +1,101 @@
+diff --git a/android/src/main/AndroidManifest.xml b/android/src/main/AndroidManifest.xml
+--- a/android/src/main/AndroidManifest.xml
++++ b/android/src/main/AndroidManifest.xml
+@@ -1,4 +1,3 @@
+-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+-          xmlns:tools="http://schemas.android.com/tools">
++<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+ 
+     <application>
+@@ -8,6 +7,5 @@
+         <meta-data
+             android:name="com.facebook.soloader.enabled"
+-            android:value="true"
+-            tools:replace="android:value" />
++            android:value="true" />
+     </application>
+ 
+diff --git a/android/src/main/java/expo/modules/kotlin/allocators/UnsafeAllocator.kt b/android/src/main/java/expo/modules/kotlin/allocators/UnsafeAllocator.kt
+--- a/android/src/main/java/expo/modules/kotlin/allocators/UnsafeAllocator.kt
++++ b/android/src/main/java/expo/modules/kotlin/allocators/UnsafeAllocator.kt
+@@ -20,5 +20,5 @@
+         val getConstructorId = ObjectStreamClass::class.java.getDeclaredMethod("getConstructorId", Class::class.java)
+         getConstructorId.isAccessible = true
+-        val constructorId = getConstructorId.invoke(null, Object::class.java) as Int
++        val constructorId = getConstructorId.invoke(null, Any::class.java) as Int
+         val newInstance = ObjectStreamClass::class.java.getDeclaredMethod("newInstance", Class::class.java, Int::class.java)
+         newInstance.isAccessible = true
+diff --git a/android/src/main/java/expo/modules/kotlin/jni/JavaCallback.kt b/android/src/main/java/expo/modules/kotlin/jni/JavaCallback.kt
+--- a/android/src/main/java/expo/modules/kotlin/jni/JavaCallback.kt
++++ b/android/src/main/java/expo/modules/kotlin/jni/JavaCallback.kt
+@@ -14,5 +14,5 @@
+ @DoNotStrip
+ class JavaCallback @DoNotStrip internal constructor(@DoNotStrip private val mHybridData: HybridData) : Destructible {
+-  operator fun invoke(value: Any?) = checkIfValid {
++  operator fun invoke(value: Any?): Unit = checkIfValid {
+     val result = JSTypeConverterProvider.convertToJSValue(value, useExperimentalConverter = true)
+     if (result == null) {
+diff --git a/android/src/main/java/expo/modules/kotlin/runtime/MainRuntime.kt b/android/src/main/java/expo/modules/kotlin/runtime/MainRuntime.kt
+--- a/android/src/main/java/expo/modules/kotlin/runtime/MainRuntime.kt
++++ b/android/src/main/java/expo/modules/kotlin/runtime/MainRuntime.kt
+@@ -79,5 +79,5 @@
+    */
+   @OptIn(FrameworkAPI::class)
+-  internal fun install() = synchronized(this) {
++  internal fun install(): Unit = synchronized(this) {
+     if (isJSIContextInitialized()) {
+       logger.warn("⚠️ JSI interop was already installed")
+diff --git a/android/src/main/java/expo/modules/kotlin/runtime/WorkletRuntime.kt b/android/src/main/java/expo/modules/kotlin/runtime/WorkletRuntime.kt
+--- a/android/src/main/java/expo/modules/kotlin/runtime/WorkletRuntime.kt
++++ b/android/src/main/java/expo/modules/kotlin/runtime/WorkletRuntime.kt
+@@ -49,5 +49,5 @@
+   }
+ 
+-  internal fun install(runtimePointer: Long) = synchronized(this) {
++  internal fun install(runtimePointer: Long): Unit = synchronized(this) {
+     if (isJSIContextInitialized()) {
+       logger.warn("⚠️ JSI interop was already installed")
+diff --git a/android/src/main/java/expo/modules/kotlin/types/ClassExtensions.kt b/android/src/main/java/expo/modules/kotlin/types/ClassExtensions.kt
+--- a/android/src/main/java/expo/modules/kotlin/types/ClassExtensions.kt
++++ b/android/src/main/java/expo/modules/kotlin/types/ClassExtensions.kt
+@@ -2,12 +2,12 @@
+ 
+ internal fun Class<*>.toBoxedIfPrimitive(): Class<*> = when (this) {
+-  Int::class.java -> Integer::class.java
+-  Long::class.java -> java.lang.Long::class.java
+-  Double::class.java -> java.lang.Double::class.java
+-  Float::class.java -> java.lang.Float::class.java
+-  Boolean::class.java -> java.lang.Boolean::class.java
+-  Byte::class.java -> java.lang.Byte::class.java
+-  Short::class.java -> java.lang.Short::class.java
+-  Char::class.java -> Character::class.java
++  Int::class.java -> Int::class.javaObjectType
++  Long::class.java -> Long::class.javaObjectType
++  Double::class.java -> Double::class.javaObjectType
++  Float::class.java -> Float::class.javaObjectType
++  Boolean::class.java -> Boolean::class.javaObjectType
++  Byte::class.java -> Byte::class.javaObjectType
++  Short::class.java -> Short::class.javaObjectType
++  Char::class.java -> Char::class.javaObjectType
+   else -> this
+ }
+diff --git a/android/src/main/java/expo/modules/kotlin/types/ColorCompat.kt b/android/src/main/java/expo/modules/kotlin/types/ColorCompat.kt
+--- a/android/src/main/java/expo/modules/kotlin/types/ColorCompat.kt
++++ b/android/src/main/java/expo/modules/kotlin/types/ColorCompat.kt
+@@ -113,5 +113,5 @@
+     val blue: Float,
+     val alpha: Float,
+-    @ColorInt val argb: Int
++    @param:ColorInt val argb: Int
+   ) : Color()
+ 
+diff --git a/android/src/main/java/expo/modules/v2/ExpoModulesV2Host.kt b/android/src/main/java/expo/modules/v2/ExpoModulesV2Host.kt
+--- a/android/src/main/java/expo/modules/v2/ExpoModulesV2Host.kt
++++ b/android/src/main/java/expo/modules/v2/ExpoModulesV2Host.kt
+@@ -12,5 +12,5 @@
+   private var runtime: ReactRuntime? = null
+ 
+-  fun install(appContext: AppContext, reactContext: ReactApplicationContext) =
++  fun install(appContext: AppContext, reactContext: ReactApplicationContext): Unit =
+     synchronized(this) {
+       if (runtime != null) {

@@ -1,0 +1,73 @@
+diff --git a/react-native-gradle-plugin/build.gradle.kts b/react-native-gradle-plugin/build.gradle.kts
+--- a/react-native-gradle-plugin/build.gradle.kts
++++ b/react-native-gradle-plugin/build.gradle.kts
+@@ -65,9 +65,9 @@
+ tasks.withType<KotlinCompile>().configureEach {
+   compilerOptions {
+-    apiVersion.set(KotlinVersion.KOTLIN_2_0)
++    apiVersion.set(KotlinVersion.KOTLIN_2_1)
+     // See comment above on JDK 11 support
+     jvmTarget.set(JvmTarget.JVM_11)
+     allWarningsAsErrors.set(
+-        project.properties["enableWarningsAsErrors"]?.toString()?.toBoolean() ?: false,
++        project.providers.gradleProperty("enableWarningsAsErrors").orNull?.toBoolean() ?: false,
+     )
+   }
+diff --git a/react-native-gradle-plugin/src/main/kotlin/com/facebook/react/utils/AgpConfiguratorUtils.kt b/react-native-gradle-plugin/src/main/kotlin/com/facebook/react/utils/AgpConfiguratorUtils.kt
+--- a/react-native-gradle-plugin/src/main/kotlin/com/facebook/react/utils/AgpConfiguratorUtils.kt
++++ b/react-native-gradle-plugin/src/main/kotlin/com/facebook/react/utils/AgpConfiguratorUtils.kt
+@@ -83,7 +83,7 @@
+ 
+   fun configureDevServerLocation(project: Project) {
+-    val devServerIp = project.properties["reactNativeDevServerIp"]?.toString() ?: getHostIpAddress()
++    val devServerIp = project.providers.gradleProperty("reactNativeDevServerIp").orNull ?: getHostIpAddress()
+     val devServerPort =
+-        project.properties["reactNativeDevServerPort"]?.toString() ?: DEFAULT_DEV_SERVER_PORT
++        project.providers.gradleProperty("reactNativeDevServerPort").orNull ?: DEFAULT_DEV_SERVER_PORT
+ 
+     val action =
+diff --git a/settings-plugin/build.gradle.kts b/settings-plugin/build.gradle.kts
+--- a/settings-plugin/build.gradle.kts
++++ b/settings-plugin/build.gradle.kts
+@@ -55,9 +55,9 @@
+ tasks.withType<KotlinCompile>().configureEach {
+   compilerOptions {
+-    apiVersion.set(KotlinVersion.KOTLIN_2_0)
++    apiVersion.set(KotlinVersion.KOTLIN_2_1)
+     // See comment above on JDK 11 support
+     jvmTarget.set(JvmTarget.JVM_11)
+     allWarningsAsErrors.set(
+-        project.properties["enableWarningsAsErrors"]?.toString()?.toBoolean() ?: false,
++        project.providers.gradleProperty("enableWarningsAsErrors").orNull?.toBoolean() ?: false,
+     )
+   }
+diff --git a/shared/build.gradle.kts b/shared/build.gradle.kts
+--- a/shared/build.gradle.kts
++++ b/shared/build.gradle.kts
+@@ -34,9 +34,9 @@
+ tasks.withType<KotlinCompile>().configureEach {
+   compilerOptions {
+-    apiVersion.set(KotlinVersion.KOTLIN_2_0)
++    apiVersion.set(KotlinVersion.KOTLIN_2_1)
+     // See comment above on JDK 11 support
+     jvmTarget.set(JvmTarget.JVM_11)
+     allWarningsAsErrors.set(
+-        project.properties["enableWarningsAsErrors"]?.toString()?.toBoolean() ?: false,
++        project.providers.gradleProperty("enableWarningsAsErrors").orNull?.toBoolean() ?: false,
+     )
+   }
+diff --git a/shared-testutil/build.gradle.kts b/shared-testutil/build.gradle.kts
+--- a/shared-testutil/build.gradle.kts
++++ b/shared-testutil/build.gradle.kts
+@@ -28,9 +28,9 @@
+ tasks.withType<KotlinCompile>().configureEach {
+   compilerOptions {
+-    apiVersion.set(KotlinVersion.KOTLIN_2_0)
++    apiVersion.set(KotlinVersion.KOTLIN_2_1)
+     // See comment above on JDK 11 support
+     jvmTarget.set(JvmTarget.JVM_11)
+     allWarningsAsErrors.set(
+-        project.properties["enableWarningsAsErrors"]?.toString()?.toBoolean() ?: false,
++        project.providers.gradleProperty("enableWarningsAsErrors").orNull?.toBoolean() ?: false,
+     )
+   }
