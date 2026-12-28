@@ -190,13 +190,14 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # Benchmark the original native jobs after the dependency refresh in #92.
   # Native jobs skip only when successful classification reports that the platform is unaffected.
   # Pull requests use docs/tooling and Expo fingerprint checks (D28); pushes to main skip only
   # allowlisted web deployment or docs changes (D37). Other events and failures build as before.
   # Pull requests build Android for arm64-v8a only; full jobs build all four ABIs.
   #
-  # Only main pushes publish native caches, including Gradle's cacheable task outputs.
-  # Measure each job from its first step to completion to exclude runner queues.
+  # Caches hold compiler objects (ccache), Gradle dependencies and React Native prebuilt tarballs,
+  # never build outputs. They are written only by main-branch pushes and are read-only elsewhere.
   android:
     name: Android APK
     needs: changes
@@ -233,45 +234,25 @@ jobs:
             sudo apt-get update --quiet
             sudo apt-get install --yes --no-install-recommends ccache
           fi
-          echo "GRADLE_USER_HOME=$HOME/.gradle" >> "$GITHUB_ENV"
           echo "CCACHE_DIR=$HOME/.ccache" >> "$GITHUB_ENV"
           # Per-compile command lines and results, uploaded so cache misses can be diagnosed.
           echo "CCACHE_LOGFILE=$RUNNER_TEMP/ccache-android.log" >> "$GITHUB_ENV"
-      - run: pnpm install --frozen-lockfile
-      - name: Generate Android project
-        id: android-project
-        working-directory: apps/client
-        run: |
-          set -euo pipefail
-          pnpm exec fingerprint fingerprint:generate --platform android |
-            jq -er '.hash | select(test("^[0-9a-f]{40}$")) | "fingerprint=\(.)"' >> "$GITHUB_OUTPUT"
-          pnpm exec expo prebuild --platform android --no-install
       - name: Restore compiler cache
-        id: compiler
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.ccache
-          key: ccache-android-v2-${{ runner.os }}-${{ runner.arch }}-jdk17-${{ steps.android-project.outputs.fingerprint }}
-          restore-keys: |
-            ccache-android-v2-
-            ccache-android-v1-
-      - name: Set up Gradle
+          key: ccache-android-v1-${{ github.sha }}
+          restore-keys: ccache-android-v1-
+      - run: pnpm install --frozen-lockfile
+      - name: Generate Android project
+        run: pnpm --filter @stock-compare/client exec expo prebuild --platform android --no-install
+      # After prebuild: the basic cache provider keys on the generated Gradle files.
+      - name: Set up Gradle dependency cache
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
-          cache-disabled: true
+          cache-provider: basic
+          cache-read-only: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main') }}
           add-job-summary: on-failure
-      # Use a fresh key for task outputs. The former basic provider cached the same two paths.
-      - name: Restore Gradle dependencies and task outputs
-        id: gradle
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ${{ env.GRADLE_USER_HOME }}/caches
-            ${{ env.GRADLE_USER_HOME }}/wrapper
-          key: gradle-tasks-v1-${{ steps.compiler.outputs.cache-primary-key }}
-          restore-keys: |
-            gradle-tasks-v1-ccache-android-v2-
-            setup-java-Linux-x64-gradle-
       - name: Compile Android release variant with development signing
         working-directory: apps/client/android
         run: |
@@ -282,7 +263,7 @@ jobs:
           else
             abi_flag=
           fi
-          bash ./gradlew --no-daemon --build-cache --parallel :app:assembleRelease $abi_flag
+          bash ./gradlew --no-daemon :app:assembleRelease $abi_flag
           ccache --show-stats --verbose
       - name: Upload compiler cache log
         if: ${{ !cancelled() }}
@@ -293,19 +274,11 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
       - name: Save compiler cache from the default branch
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.compiler.outputs.cache-hit != 'true'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.ccache
-          key: ${{ steps.compiler.outputs.cache-primary-key }}
-      - name: Save Gradle dependencies and task outputs
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.gradle.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ${{ env.GRADLE_USER_HOME }}/caches
-            ${{ env.GRADLE_USER_HOME }}/wrapper
-          key: ${{ steps.gradle.outputs.cache-primary-key }}
+          key: ccache-android-v1-${{ github.sha }}
       - name: Publish APK from the default branch
         if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -357,46 +330,33 @@ jobs:
             chmod +x "$RUNNER_TEMP/ccache-$tool"
           done
           echo "CCACHE_CONFIGPATH=$config" >> "$GITHUB_ENV"
+      - name: Restore compiler cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.ccache
+          key: ccache-ios-v1-${{ github.sha }}
+          restore-keys: ccache-ios-v1-
       - name: Restore React Native and CocoaPods downloads
-        id: downloads
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/Library/Caches/ReactNative
             ~/Library/Caches/CocoaPods
           key: ios-downloads-v1-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: ios-downloads-v1-
       - run: pnpm install --frozen-lockfile
-      - name: Generate iOS project
-        id: xcode
+      - name: Generate iOS project and install pods
         working-directory: apps/client
         run: |
           pnpm exec expo prebuild --platform ios --no-install
-          echo "version=$(xcodebuild -version | awk '/Build version/ {print $3}')" >> "$GITHUB_OUTPUT"
-      - name: Install CocoaPods dependencies
-        working-directory: apps/client
-        run: pod install --project-directory=ios --no-repo-update
-      - name: Restore compiler cache
-        id: compiler
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.ccache
-          key: ccache-ios-v2-${{ runner.arch }}-${{ steps.xcode.outputs.version }}-${{ hashFiles('apps/client/ios/Podfile.lock') }}
-          restore-keys: |
-            ccache-ios-v2-
-            ccache-ios-v1-
+          pod install --project-directory=ios
       - name: Compile unsigned iOS simulator app
         working-directory: apps/client/ios
         run: |
           ccache --zero-stats
-          simulator_flags=()
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            simulator_flags=(ARCHS=arm64 ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO)
-          fi
           xcodebuild -workspace StockCompare.xcworkspace -scheme StockCompare \
             -configuration Release -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO \
-            "${simulator_flags[@]}" CC="$RUNNER_TEMP/ccache-clang" CXX="$RUNNER_TEMP/ccache-clang++" build
+            CC="$RUNNER_TEMP/ccache-clang" CXX="$RUNNER_TEMP/ccache-clang++" build
           ccache --show-stats --verbose
       - name: Upload compiler cache log
         if: ${{ !cancelled() }}
@@ -407,19 +367,19 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
       - name: Save compiler cache from the default branch
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.compiler.outputs.cache-hit != 'true'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.ccache
-          key: ${{ steps.compiler.outputs.cache-primary-key }}
+          key: ccache-ios-v1-${{ github.sha }}
       - name: Save React Native and CocoaPods downloads from the default branch
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.downloads.outputs.cache-hit != 'true'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/Library/Caches/ReactNative
             ~/Library/Caches/CocoaPods
-          key: ${{ steps.downloads.outputs.cache-primary-key }}
+          key: ios-downloads-v1-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Archive simulator app
         if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
         working-directory: apps/client/ios
