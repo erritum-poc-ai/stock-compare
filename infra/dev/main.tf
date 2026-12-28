@@ -1,4 +1,5 @@
 locals {
+  environment_name    = "cae-stock-compare-dev-aue"
   location            = "australiaeast"
   resource_group_name = "rg-stock-compare-dev-aue"
 
@@ -36,7 +37,8 @@ resource "azurerm_user_assigned_identity" "app" {
 }
 
 resource "azurerm_container_app_environment" "dev" {
-  name                       = "cae-stock-compare-dev-aue"
+  name                       = local.environment_name
+  infrastructure_subnet_id   = one(var.vault_app_subnets)
   resource_group_name        = data.azurerm_resource_group.workload.name
   location                   = local.location
   logs_destination           = "log-analytics"

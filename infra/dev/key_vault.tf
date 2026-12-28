@@ -1,3 +1,18 @@
+# Read the deployed network independently of the planned environment. A subnet ID
+# in the allowlist alone does not prove the live API can use that route.
+data "azurerm_container_app_environment" "current" {
+  count               = length(var.vault_app_subnets)
+  name                = local.environment_name
+  resource_group_name = local.resource_group_name
+}
+
+data "azapi_resource" "vault_subnet" {
+  count                  = length(var.vault_app_subnets)
+  type                   = "Microsoft.Network/virtualNetworks/subnets@2024-05-01"
+  resource_id            = one(var.vault_app_subnets)
+  response_export_values = ["properties.serviceEndpoints"]
+}
+
 # Globally unique RBAC Key Vault for the owner-only TIINGO-API-TOKEN runtime secret.
 # Secret values are NEVER managed in Terraform state or Git; add them directly in
 # Azure Key Vault after Entra sign-in is verified live.
@@ -23,8 +38,13 @@ resource "azurerm_key_vault" "dev" {
 
   lifecycle {
     precondition {
-      condition     = !var.tiingo_secret_enabled || length(var.vault_app_subnets) > 0
-      error_message = "Verify a Key Vault service endpoint on the app subnet before enabling the secret."
+      condition = length(var.vault_app_subnets) == 0 ? !var.tiingo_secret_enabled : (
+        try(lower(data.azurerm_container_app_environment.current[0].infrastructure_subnet_id) == lower(one(var.vault_app_subnets)), false) &&
+        try(anytrue([for endpoint in data.azapi_resource.vault_subnet[0].output.properties.serviceEndpoints :
+          lower(endpoint.service) == "microsoft.keyvault" && endpoint.provisioningState == "Succeeded"
+        ]), false)
+      )
+      error_message = "Vault access requires the deployed environment subnet with a provisioned Microsoft.KeyVault endpoint. Stop and plan a parallel migration if the environment lacks VNet integration."
     }
   }
 }

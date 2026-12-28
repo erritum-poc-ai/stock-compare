@@ -106,13 +106,13 @@ variable "vault_operator_ips" {
 }
 
 variable "vault_app_subnets" {
-  description = "Approved app subnet IDs with Microsoft.KeyVault service endpoints."
+  description = "The single dedicated subnet used by the deployed Container Apps environment."
   type        = set(string)
   default     = []
   nullable    = false
 
   validation {
-    condition     = alltrue([for id in var.vault_app_subnets : can(regex("(?i)^/subscriptions/${var.subscription_id}/resourceGroups/[^/]+/providers/Microsoft.Network/virtualNetworks/[^/]+/subnets/[^/]+$", id))])
-    error_message = "Supply full app subnet IDs in the workload subscription."
+    condition     = length(var.vault_app_subnets) <= 1 && alltrue([for id in var.vault_app_subnets : can(regex("(?i)^/subscriptions/${var.subscription_id}/resourceGroups/[^/]+/providers/Microsoft[.]Network/virtualNetworks/[^/]+/subnets/[^/]+$", id))])
+    error_message = "Supply at most one full app subnet ID in the workload subscription."
   }
 }

@@ -8,9 +8,26 @@ Owner-only deployment in `australiaeast` (`rg-stock-compare-dev-aue`) designed f
 
 ## Vault firewall rollout
 
-The firewall denies all traffic by default, including trusted service bypass. Before applying to an existing environment, verify that the app uses a dedicated VNet subnet with the Microsoft.KeyVault service endpoint. Set its ID in `vault_app_subnets` and confirm the managed identity can resolve a test reference through that path. This configuration does not provision the VNet. If the existing Container Apps environment lacks VNet integration, stop and plan a separate migration. Keep its destroy protection enabled.
+The firewall denies all traffic by default, including trusted service bypass. Before applying to an existing environment, verify that the app uses a dedicated VNet subnet with the Microsoft.KeyVault service endpoint. Set its full resource ID as the sole entry in `vault_app_subnets` and confirm the managed identity can resolve a test reference through that path. This configuration does not provision the VNet. If the existing Container Apps environment lacks VNet integration, stop and plan a separate migration. Keep its destroy protection enabled.
 
 For provisioning, temporarily set `vault_operator_ips` to the operator’s public IPv4 /32 in HCP. Remove it after the write. Check that unauthorized networks are denied and the app can still refresh its secret. Keep RBAC in place.
+
+### Existing live environment
+
+Keep the existing secret reference enabled throughout. A successful CI mock plan does not establish the network path. With a read-only Azure identity in the dev subscription, inspect the environment before changing HCP inputs. Keep resource IDs private.
+
+```sh
+subnet=$(az containerapp env show --name cae-stock-compare-dev-aue \
+  --resource-group rg-stock-compare-dev-aue \
+  --query properties.vnetConfiguration.infrastructureSubnetId -o tsv) || exit 1
+test -n "$subnet" || { echo "Stop. A parallel environment is required."; exit 1; }
+az network vnet subnet show --ids "$subnet" \
+  --query "serviceEndpoints[?service=='Microsoft.KeyVault'].provisioningState" -o tsv
+```
+
+Require a Succeeded result and read permission on the environment and subnet for the HCP plan identity. Terraform checks the deployed attachment and endpoint independently. Reject a plan that would replace the environment, change the identity, remove the API secret or expose the API.
+
+If there is no attachment, keep the existing environment running. In a separately approved migration, allocate a dedicated non-overlapping subnet delegated to Microsoft.App/environments with the Microsoft.KeyVault endpoint. Create a parallel workload-profiles environment, then stage the internal API and Entra-protected web app there. Register the new callback before cutover. Verify sign-in, comparison, secret refresh and denial from an unapproved network with a test vault before moving traffic. Retain the previous route for rollback until the new path is verified. Do not repoint this root at a different environment or remove prevent_destroy as a shortcut.
 
 ## Staged rollout
 
@@ -33,6 +50,8 @@ For provisioning, temporarily set `vault_operator_ips` to the operator’s publi
 | `TFC_AZURE_PROVIDER_AUTH` (env) | `true` |
 | `TFC_AZURE_PLAN_CLIENT_ID`, `TFC_AZURE_APPLY_CLIENT_ID` (env, sensitive) | Pipeline identities |
 | `tenant_id`, `subscription_id`, `log_analytics_workspace_id`, `auth_client_id` (sensitive) | Set privately |
+| `vault_app_subnets` | HCL list containing the verified full subnet ID when using the secret |
+| `vault_operator_ips` | Empty except during an approved temporary operator grant |
 | `tiingo_secret_enabled` | `false` until Stage 2 secret & role are in place |
 
 Image digests (`api_image`, `web_image`) live in [`images.auto.tfvars.json`](./images.auto.tfvars.json). Whenever app/core code merges to `main`, `publish-ghcr-images.yml` builds changed images, pushes the updated digests to `chore/update-ghcr-digests`, and posts a one-click PR link in the job summary (keeps the org's Actions PR-creation ban intact, zero HCP tokens in GitHub). Keep `api_image` and `web_image` unset as HCP workspace variables so the tracked file stays authoritative.

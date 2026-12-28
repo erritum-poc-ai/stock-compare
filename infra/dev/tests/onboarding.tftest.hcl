@@ -1,4 +1,8 @@
 mock_provider "azurerm" {
+  mock_data "azurerm_container_app_environment" {
+    defaults = { infrastructure_subnet_id = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/example/providers/Microsoft.Network/virtualNetworks/dev/subnets/api" }
+  }
+
   mock_data "azurerm_resource_group" {
     defaults = {
       location = "australiaeast"
@@ -6,7 +10,13 @@ mock_provider "azurerm" {
   }
 }
 
-mock_provider "azapi" {}
+mock_provider "azapi" {
+  mock_data "azapi_resource" {
+    defaults = {
+      output = { properties = { serviceEndpoints = [{ service = "Microsoft.KeyVault", provisioningState = "Succeeded" }] } }
+    }
+  }
+}
 
 variables {
   # Synthetic IDs and digests only; these do not refer to deployed resources.
@@ -190,4 +200,28 @@ run "reject_broad_vault_access" {
     vault_operator_ips = ["0.0.0.0/0"]
   }
   expect_failures = [var.vault_operator_ips]
+}
+
+run "reject_unattached_vault_subnet" {
+  command = plan
+  variables {
+    tiingo_secret_enabled = true
+    vault_app_subnets     = ["/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/example/providers/Microsoft.Network/virtualNetworks/dev/subnets/api-other"]
+  }
+  expect_failures = [azurerm_key_vault.dev]
+}
+
+run "reject_unready_service_endpoint" {
+  command = plan
+  variables {
+    tiingo_secret_enabled = true
+    vault_app_subnets     = ["/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/example/providers/Microsoft.Network/virtualNetworks/dev/subnets/api"]
+  }
+  override_data {
+    target = data.azapi_resource.vault_subnet
+    values = {
+      output = { properties = { serviceEndpoints = [{ service = "Microsoft.KeyVault", provisioningState = "Updating" }] } }
+    }
+  }
+  expect_failures = [azurerm_key_vault.dev]
 }
