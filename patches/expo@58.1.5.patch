@@ -129,3 +129,20 @@ diff --git a/android/src/main/java/expo/modules/ReactActivityDelegateWrapper.kt 
 -    return delegate.reactInstanceManager
    }
  
+diff --git a/ios/Expo/Fetch/ExpoFetchModule.swift b/ios/Expo/Fetch/ExpoFetchModule.swift
+--- a/ios/Expo/Fetch/ExpoFetchModule.swift
++++ b/ios/Expo/Fetch/ExpoFetchModule.swift
+@@ -81 +81 @@
+-          promise.resolve(NativeArrayBuffer.wrap(dataWithoutCopy: data))
++          promise.resolve(ArrayBuffer.wrap(dataWithoutCopy: data))
+diff --git a/ios/Expo/ExpoReactNativeFactory.swift b/ios/Expo/ExpoReactNativeFactory.swift
+--- a/ios/Expo/ExpoReactNativeFactory.swift
++++ b/ios/Expo/ExpoReactNativeFactory.swift
+@@ -112 +112 @@
+-    guard let delegate = self.delegate else {
++    guard self.delegate != nil else {
+diff --git a/ios/ExpoObjC/EXAppDefinesLoader.m b/ios/ExpoObjC/EXAppDefinesLoader.m
+--- a/ios/ExpoObjC/EXAppDefinesLoader.m
++++ b/ios/ExpoObjC/EXAppDefinesLoader.m
+@@ -13 +12,0 @@
+-  BOOL APP_DEBUG;
