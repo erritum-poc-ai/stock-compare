@@ -89,3 +89,44 @@ diff --git a/android/src/main/java/com/swmansion/gesturehandler/react/RNGestureH
 +    val eventDispatcher = UIManagerHelper.getEventDispatcher(reactContext)
      eventDispatcher?.dispatchEvent(event)
    }
+diff --git a/apple/RNGHStylusData.h b/apple/RNGHStylusData.h
+--- a/apple/RNGHStylusData.h
++++ b/apple/RNGHStylusData.h
+@@ -27 +27 @@
+-static CGPoint ghSpherical2tilt(double altitudeAngle, double azimuthAngle)
++static inline CGPoint ghSpherical2tilt(double altitudeAngle, double azimuthAngle)
+diff --git a/apple/RNGestureHandlerDetector.mm b/apple/RNGestureHandlerDetector.mm
+--- a/apple/RNGestureHandlerDetector.mm
++++ b/apple/RNGestureHandlerDetector.mm
+@@ -118,0 +119 @@
++            .handlerTag = event.handlerTag,
+@@ -120 +120,0 @@
+-            .handlerTag = event.handlerTag,
+@@ -199 +199 @@
+-  newLayoutMetrics.overflowInset = {.left = 1, .right = 1, .top = 1, .bottom = 1};
++  newLayoutMetrics.overflowInset = {.left = 1, .top = 1, .right = 1, .bottom = 1};
+diff --git a/apple/RNGestureHandlerManager.mm b/apple/RNGestureHandlerManager.mm
+--- a/apple/RNGestureHandlerManager.mm
++++ b/apple/RNGestureHandlerManager.mm
+@@ -479,0 +480 @@
++        .numberOfTouches = handler.pointerTracker.trackedPointersCount,
+@@ -480,0 +482,3 @@
++        .eventType = static_cast<int>(handler.pointerTracker.eventType),
++        .allTouches = {},
++        .changedTouches = {},
+@@ -482,4 +485,0 @@
+-        .numberOfTouches = handler.pointerTracker.trackedPointersCount,
+-        .eventType = static_cast<int>(handler.pointerTracker.eventType),
+-        .changedTouches = {},
+-        .allTouches = {},
+@@ -511,0 +512 @@
++        .numberOfTouches = handler.pointerTracker.trackedPointersCount,
+@@ -512,0 +514,3 @@
++        .eventType = static_cast<int>(handler.pointerTracker.eventType),
++        .allTouches = {},
++        .changedTouches = {},
+@@ -514,4 +517,0 @@
+-        .numberOfTouches = handler.pointerTracker.trackedPointersCount,
+-        .eventType = static_cast<int>(handler.pointerTracker.eventType),
+-        .changedTouches = {},
+-        .allTouches = {},

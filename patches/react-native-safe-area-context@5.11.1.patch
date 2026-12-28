@@ -307,3 +307,12 @@ diff --git a/android/src/main/java/com/th3rdwave/safeareacontext/SafeAreaView.kt
 +    stateWrapper.updateState(map)
    }
  
+diff --git a/ios/Fabric/RNCSafeAreaProviderComponentView.mm b/ios/Fabric/RNCSafeAreaProviderComponentView.mm
+--- a/ios/Fabric/RNCSafeAreaProviderComponentView.mm
++++ b/ios/Fabric/RNCSafeAreaProviderComponentView.mm
+@@ -141,0 +142,2 @@
++                .right = safeAreaInsets.right,
++                .bottom = safeAreaInsets.bottom,
+@@ -143,2 +144,0 @@
+-                .bottom = safeAreaInsets.bottom,
+-                .right = safeAreaInsets.right,
