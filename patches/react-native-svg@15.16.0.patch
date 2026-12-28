@@ -1688,3 +1688,21 @@ diff --git a/apple/Text/RNSVGTSpan.mm b/apple/Text/RNSVGTSpan.mm
 +        CTRunGetStringIndices(nextRun, CFRangeMake(0, 1), &nextOrEndRunIndex);
 +        break;
 +      }
+diff --git a/apple/Utils/RCTConvert+RNSVG.mm b/apple/Utils/RCTConvert+RNSVG.mm
+--- a/apple/Utils/RCTConvert+RNSVG.mm
++++ b/apple/Utils/RCTConvert+RNSVG.mm
+@@ -8,0 +9 @@
++#include <vector>
+@@ -241 +242 @@
+-  CGFloat colorsAndOffsets[values];
++  std::vector<CGFloat> colorsAndOffsets(values);
+@@ -263 +264 @@
+-      CGGradientCreateWithColorComponents(rgb, colorsAndOffsets, colorsAndOffsets + offsetIndex, count);
++      CGGradientCreateWithColorComponents(rgb, colorsAndOffsets.data(), colorsAndOffsets.data() + offsetIndex, count);
+diff --git a/apple/Elements/RNSVGSvgView.h b/apple/Elements/RNSVGSvgView.h
+--- a/apple/Elements/RNSVGSvgView.h
++++ b/apple/Elements/RNSVGSvgView.h
+@@ -36,0 +37 @@
++#if !defined(RCT_NEW_ARCH_ENABLED) || TARGET_OS_OSX
+@@ -37,0 +39 @@
++#endif

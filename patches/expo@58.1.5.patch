@@ -146,3 +146,34 @@ diff --git a/ios/ExpoObjC/EXAppDefinesLoader.m b/ios/ExpoObjC/EXAppDefinesLoader
 +++ b/ios/ExpoObjC/EXAppDefinesLoader.m
 @@ -13 +12,0 @@
 -  BOOL APP_DEBUG;
+diff --git a/ios/Expo/Fetch/FetchExceptions.swift b/ios/Expo/Fetch/FetchExceptions.swift
+--- a/ios/Expo/Fetch/FetchExceptions.swift
++++ b/ios/Expo/Fetch/FetchExceptions.swift
+@@ -5 +5 @@
+-internal final class FetchUnknownException: Exception {
++internal final class FetchUnknownException: Exception, @unchecked Sendable {
+@@ -11 +11 @@
+-internal final class FetchRequestCanceledException: Exception {
++internal final class FetchRequestCanceledException: Exception, @unchecked Sendable {
+@@ -17 +17 @@
+-internal final class FetchRedirectException: Exception {
++internal final class FetchRedirectException: Exception, @unchecked Sendable {
+@@ -23 +23 @@
+-internal final class FetchBlobModuleUnavailableException: Exception {
++internal final class FetchBlobModuleUnavailableException: Exception, @unchecked Sendable {
+diff --git a/ios/ExpoObjC/include/Expo/ExpoReactNativeFactory.h b/ios/ExpoObjC/include/Expo/ExpoReactNativeFactory.h
+--- a/ios/ExpoObjC/include/Expo/ExpoReactNativeFactory.h
++++ b/ios/ExpoObjC/include/Expo/ExpoReactNativeFactory.h
+@@ -11 +11 @@
+-@interface EXReactNativeFactory : RCTReactNativeFactory <RCTHostDelegate>
++@interface EXReactNativeFactory : RCTReactNativeFactory
+diff --git a/ios/ExpoObjC/AppDelegates/ExpoReactNativeFactory.mm b/ios/ExpoObjC/AppDelegates/ExpoReactNativeFactory.mm
+--- a/ios/ExpoObjC/AppDelegates/ExpoReactNativeFactory.mm
++++ b/ios/ExpoObjC/AppDelegates/ExpoReactNativeFactory.mm
+@@ -23,0 +24,6 @@
++
++#if !TARGET_OS_OSX
++// The host protocol uses C++ types and is only complete in Objective-C++.
++@interface EXReactNativeFactory () <RCTHostDelegate>
++@end
++#endif

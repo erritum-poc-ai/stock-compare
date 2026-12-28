@@ -473,3 +473,41 @@ diff --git a/android/src/main/java/com/swmansion/rnscreens/safearea/SafeAreaView
 -        return consumedInsets
      }
  
+diff --git a/ios/gamma/split/RNSSplitHostController.mm b/ios/gamma/split/RNSSplitHostController.mm
+--- a/ios/gamma/split/RNSSplitHostController.mm
++++ b/ios/gamma/split/RNSSplitHostController.mm
+@@ -12,0 +13 @@
++#ifndef NS_BLOCK_ASSERTIONS
+@@ -15,0 +17 @@
++#endif
+diff --git a/ios/gamma/stack/header/RNSStackHeaderMenuMapper.mm b/ios/gamma/stack/header/RNSStackHeaderMenuMapper.mm
+--- a/ios/gamma/stack/header/RNSStackHeaderMenuMapper.mm
++++ b/ios/gamma/stack/header/RNSStackHeaderMenuMapper.mm
+@@ -90,0 +91 @@
++#ifndef NS_BLOCK_ASSERTIONS
+@@ -93,0 +95 @@
++#endif
+@@ -99,0 +102 @@
++#ifndef NS_BLOCK_ASSERTIONS
+@@ -102,0 +106 @@
++#endif
+diff --git a/ios/gamma/stack/host/RNSStackNavigationController.mm b/ios/gamma/stack/host/RNSStackNavigationController.mm
+--- a/ios/gamma/stack/host/RNSStackNavigationController.mm
++++ b/ios/gamma/stack/host/RNSStackNavigationController.mm
+@@ -105,2 +105 @@
+-  for (RNSPopOperation *op in _pendingPopOperations) {
+-    UIViewController *controller = static_cast<UIViewController *>(op.stackScreen.controller);
++  for (NSUInteger index = 0; index < _pendingPopOperations.count; ++index) {
+@@ -108 +107 @@
+-    RCTAssert(self.topViewController == controller, @"[RNScreens] Attempt to pop non-top screen");
++    RCTAssert(self.topViewController == _pendingPopOperations[index].stackScreen.controller, @"[RNScreens] Attempt to pop non-top screen");
+@@ -129,0 +129 @@
++#ifdef RNS_DEBUG_LOGGING
+@@ -132,0 +133 @@
++#endif
+diff --git a/ios/gamma/stack/host/RNSStackOperation.h b/ios/gamma/stack/host/RNSStackOperation.h
+--- a/ios/gamma/stack/host/RNSStackOperation.h
++++ b/ios/gamma/stack/host/RNSStackOperation.h
+@@ -21,2 +20,0 @@
+-@property (nonatomic, strong, readonly) RNSStackScreenComponentView *stackScreen;
+-
