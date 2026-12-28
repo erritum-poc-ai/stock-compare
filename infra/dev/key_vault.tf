@@ -13,4 +13,13 @@ resource "azurerm_key_vault" "dev" {
   purge_protection_enabled   = true
   soft_delete_retention_days = 7
   tags                       = local.required_tags
+
+  lifecycle {
+    prevent_destroy = true
+
+    postcondition {
+      condition     = self.rbac_authorization_enabled && self.purge_protection_enabled && self.soft_delete_retention_days >= 7
+      error_message = "Preserve Azure RBAC, purge protection and at least seven days of soft delete."
+    }
+  }
 }

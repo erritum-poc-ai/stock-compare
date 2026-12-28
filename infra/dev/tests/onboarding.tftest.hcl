@@ -171,3 +171,40 @@ run "reject_floating_web_image_tag" {
 
   expect_failures = [var.web_image]
 }
+
+run "only_api_uses_vault_identity" {
+  command = plan
+  variables {
+    tiingo_secret_enabled = true
+  }
+  override_resource {
+    target          = azurerm_user_assigned_identity.app
+    override_during = plan
+    values = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-example/providers/Microsoft.ManagedIdentity/userAssignedIdentities/example"
+    }
+  }
+  override_resource {
+    target          = azurerm_key_vault.dev
+    override_during = plan
+    values = {
+      vault_uri = "https://example.vault.azure.net/"
+    }
+  }
+  assert {
+    condition = (
+      length(azurerm_container_app.web.identity) == 0 &&
+      length(azurerm_container_app.web.secret) == 0 &&
+      !anytrue([for entry in azurerm_container_app.web.template[0].container[0].env : entry.name == "TIINGO_API_TOKEN"]) &&
+      azurerm_container_app.api.identity[0].type == "UserAssigned" &&
+      one(azurerm_container_app.api.identity[0].identity_ids) == azurerm_user_assigned_identity.app.id &&
+      one(azurerm_container_app.api.secret).identity == azurerm_user_assigned_identity.app.id &&
+      one(azurerm_container_app.api.secret).key_vault_secret_id == "https://example.vault.azure.net/secrets/TIINGO-API-TOKEN" &&
+      contains([null, ""], one(azurerm_container_app.api.secret).value) &&
+      alltrue([for entry in azurerm_container_app.api.template[0].container[0].env :
+        entry.name != "TIINGO_API_TOKEN" || (entry.secret_name == "tiingo-api-token" && contains([null, ""], entry.value))
+      ])
+    )
+    error_message = "Only the API may use the managed identity and versionless vault reference. Never pass literal token values."
+  }
+}
