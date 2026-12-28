@@ -94,12 +94,14 @@ describe('native scope on main', () => {
 });
 
 describe('changesBuildTooling', () => {
-  it.each(['.github/workflows/ci.yml', 'scripts/ci/native-build-scope.ts', '.nvmrc'])(
-    'reports %s as a build tooling change',
-    (file) => {
-      expect(changesBuildTooling(diff('apps/api/src/app.ts', file))).toBe(true);
-    },
-  );
+  it.each([
+    '.github/workflows/ci.yml',
+    'scripts/ci/native-build-scope.ts',
+    'scripts/package.json',
+    '.nvmrc',
+  ])('reports %s as a build tooling change', (file) => {
+    expect(changesBuildTooling(diff('apps/api/src/app.ts', file))).toBe(true);
+  });
 
   it.each([
     'apps/api/src/app.ts',
