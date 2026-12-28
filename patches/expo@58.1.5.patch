@@ -50,3 +50,55 @@ diff --git a/android/src/main/java/expo/modules/fetch/NativeResponse.kt b/androi
 +    super.sharedObjectDidRelease()
    }
  
+diff --git a/android/src/main/java/expo/modules/ExpoModulesPackage.kt b/android/src/main/java/expo/modules/ExpoModulesPackage.kt
+--- a/android/src/main/java/expo/modules/ExpoModulesPackage.kt
++++ b/android/src/main/java/expo/modules/ExpoModulesPackage.kt
+@@ -4,7 +4,4 @@
+ 
+ import com.facebook.react.ReactPackage
+-import com.facebook.react.bridge.NativeModule
+-import com.facebook.react.bridge.ReactApplicationContext
+-import com.facebook.react.uimanager.ViewManager
+ 
+ import expo.modules.adapters.react.ModuleRegistryAdapter
+@@ -14,6 +11,8 @@
+ import java.lang.Exception
+ 
+-class ExpoModulesPackage : ReactPackage {
+-  val moduleRegistryAdapter = ModuleRegistryAdapter(packageList)
++class ExpoModulesPackage private constructor(
++  val moduleRegistryAdapter: ModuleRegistryAdapter
++) : ReactPackage by moduleRegistryAdapter {
++  constructor() : this(ModuleRegistryAdapter(packageList))
+ 
+   companion object {
+@@ -31,11 +30,3 @@
+     }
+   }
+-
+-  override fun createNativeModules(reactContext: ReactApplicationContext): List<NativeModule> {
+-    return moduleRegistryAdapter.createNativeModules(reactContext)
+-  }
+-
+-  override fun createViewManagers(reactContext: ReactApplicationContext): List<ViewManager<*, *>> {
+-    return moduleRegistryAdapter.createViewManagers(reactContext)
+-  }
+ }
+diff --git a/android/src/main/java/expo/modules/ReactActivityDelegateWrapper.kt b/android/src/main/java/expo/modules/ReactActivityDelegateWrapper.kt
+--- a/android/src/main/java/expo/modules/ReactActivityDelegateWrapper.kt
++++ b/android/src/main/java/expo/modules/ReactActivityDelegateWrapper.kt
+@@ -20,5 +20,4 @@
+ import com.facebook.react.ReactDelegate
+ import com.facebook.react.ReactHost
+-import com.facebook.react.ReactInstanceManager
+ import com.facebook.react.ReactRootView
+ import com.facebook.react.modules.core.PermissionListener
+@@ -99,8 +98,4 @@
+   override fun getReactHost(): ReactHost? {
+     return _reactHost
+-  }
+-
+-  override fun getReactInstanceManager(): ReactInstanceManager {
+-    return delegate.reactInstanceManager
+   }
+ 

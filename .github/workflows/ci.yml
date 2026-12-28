@@ -294,7 +294,7 @@ jobs:
             }
           }
           GRADLE
-          gradle --no-daemon --build-cache --parallel --warning-mode all -Dorg.gradle.deprecation.trace=true --init-script "$RUNNER_TEMP/diagnostics.gradle" \
+          gradle --no-daemon --build-cache --parallel --warning-mode all --init-script "$RUNNER_TEMP/diagnostics.gradle" \
             -Dorg.gradle.jvmargs="-Xmx2g -XX:MaxMetaspaceSize=1g" \
             -Pandroid.kotlinVersion="$CI_KOTLIN_VERSION" \
             --init-script "$GITHUB_WORKSPACE/scripts/ci/android-plugins.gradle" \

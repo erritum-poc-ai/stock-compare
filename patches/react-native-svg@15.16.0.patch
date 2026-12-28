@@ -29,3 +29,823 @@ diff --git a/android/build.gradle b/android/build.gradle
 +        url = "$rootDir/../node_modules/react-native/android"
      }
  }
+diff --git a/android/src/main/java/com/horcrux/svg/RenderableViewManager.java b/android/src/main/java/com/horcrux/svg/RenderableViewManager.java
+--- a/android/src/main/java/com/horcrux/svg/RenderableViewManager.java
++++ b/android/src/main/java/com/horcrux/svg/RenderableViewManager.java
+@@ -9,55 +9,4 @@
+ package com.horcrux.svg;
+ 
+-import static com.facebook.react.uimanager.ViewProps.ALIGN_CONTENT;
+-import static com.facebook.react.uimanager.ViewProps.ALIGN_ITEMS;
+-import static com.facebook.react.uimanager.ViewProps.ALIGN_SELF;
+-import static com.facebook.react.uimanager.ViewProps.BORDER_BOTTOM_WIDTH;
+-import static com.facebook.react.uimanager.ViewProps.BORDER_END_WIDTH;
+-import static com.facebook.react.uimanager.ViewProps.BORDER_LEFT_WIDTH;
+-import static com.facebook.react.uimanager.ViewProps.BORDER_RIGHT_WIDTH;
+-import static com.facebook.react.uimanager.ViewProps.BORDER_START_WIDTH;
+-import static com.facebook.react.uimanager.ViewProps.BORDER_TOP_WIDTH;
+-import static com.facebook.react.uimanager.ViewProps.BORDER_WIDTH;
+-import static com.facebook.react.uimanager.ViewProps.BOTTOM;
+-import static com.facebook.react.uimanager.ViewProps.COLLAPSABLE;
+-import static com.facebook.react.uimanager.ViewProps.DISPLAY;
+-import static com.facebook.react.uimanager.ViewProps.END;
+-import static com.facebook.react.uimanager.ViewProps.FLEX;
+-import static com.facebook.react.uimanager.ViewProps.FLEX_BASIS;
+-import static com.facebook.react.uimanager.ViewProps.FLEX_DIRECTION;
+-import static com.facebook.react.uimanager.ViewProps.FLEX_GROW;
+-import static com.facebook.react.uimanager.ViewProps.FLEX_SHRINK;
+-import static com.facebook.react.uimanager.ViewProps.FLEX_WRAP;
+-import static com.facebook.react.uimanager.ViewProps.HEIGHT;
+-import static com.facebook.react.uimanager.ViewProps.JUSTIFY_CONTENT;
+-import static com.facebook.react.uimanager.ViewProps.LEFT;
+-import static com.facebook.react.uimanager.ViewProps.MARGIN;
+-import static com.facebook.react.uimanager.ViewProps.MARGIN_BOTTOM;
+-import static com.facebook.react.uimanager.ViewProps.MARGIN_END;
+-import static com.facebook.react.uimanager.ViewProps.MARGIN_HORIZONTAL;
+-import static com.facebook.react.uimanager.ViewProps.MARGIN_LEFT;
+-import static com.facebook.react.uimanager.ViewProps.MARGIN_RIGHT;
+-import static com.facebook.react.uimanager.ViewProps.MARGIN_START;
+-import static com.facebook.react.uimanager.ViewProps.MARGIN_TOP;
+-import static com.facebook.react.uimanager.ViewProps.MARGIN_VERTICAL;
+-import static com.facebook.react.uimanager.ViewProps.MAX_HEIGHT;
+-import static com.facebook.react.uimanager.ViewProps.MAX_WIDTH;
+-import static com.facebook.react.uimanager.ViewProps.MIN_HEIGHT;
+-import static com.facebook.react.uimanager.ViewProps.MIN_WIDTH;
+-import static com.facebook.react.uimanager.ViewProps.OVERFLOW;
+-import static com.facebook.react.uimanager.ViewProps.PADDING;
+-import static com.facebook.react.uimanager.ViewProps.PADDING_BOTTOM;
+-import static com.facebook.react.uimanager.ViewProps.PADDING_END;
+-import static com.facebook.react.uimanager.ViewProps.PADDING_HORIZONTAL;
+-import static com.facebook.react.uimanager.ViewProps.PADDING_LEFT;
+-import static com.facebook.react.uimanager.ViewProps.PADDING_RIGHT;
+-import static com.facebook.react.uimanager.ViewProps.PADDING_START;
+-import static com.facebook.react.uimanager.ViewProps.PADDING_TOP;
+-import static com.facebook.react.uimanager.ViewProps.PADDING_VERTICAL;
+-import static com.facebook.react.uimanager.ViewProps.POSITION;
+-import static com.facebook.react.uimanager.ViewProps.RIGHT;
+-import static com.facebook.react.uimanager.ViewProps.START;
+-import static com.facebook.react.uimanager.ViewProps.TOP;
+-import static com.facebook.react.uimanager.ViewProps.WIDTH;
+ import static com.horcrux.svg.RenderableView.CAP_ROUND;
+ import static com.horcrux.svg.RenderableView.FILL_RULE_NONZERO;
+@@ -73,7 +22,5 @@
+ import com.facebook.react.bridge.ReadableMap;
+ import com.facebook.react.bridge.ReadableType;
+-import com.facebook.react.common.MapBuilder;
+ import com.facebook.react.uimanager.DisplayMetricsHolder;
+-import com.facebook.react.uimanager.LayoutShadowNode;
+ import com.facebook.react.uimanager.MatrixMathHelper;
+ import com.facebook.react.uimanager.PixelUtil;
+@@ -85,5 +32,4 @@
+ import com.facebook.react.uimanager.ViewProps;
+ import com.facebook.react.uimanager.annotations.ReactProp;
+-import com.facebook.react.uimanager.annotations.ReactPropGroup;
+ import com.facebook.react.viewmanagers.RNSVGCircleManagerDelegate;
+ import com.facebook.react.viewmanagers.RNSVGCircleManagerInterface;
+@@ -151,5 +97,5 @@
+ 
+ /** ViewManager for DefinitionView RNSVG views */
+-class VirtualViewManager<V extends VirtualView> extends ViewGroupManager<VirtualView> {
++abstract class VirtualViewManager<V extends VirtualView> extends ViewGroupManager<V> {
+ 
+   protected final SVGClass svgClass;
+@@ -163,84 +109,6 @@
+   protected ViewManagerDelegate<V> mDelegate;
+ 
+-  protected ViewManagerDelegate getDelegate() {
++  protected ViewManagerDelegate<V> getDelegate() {
+     return mDelegate;
+-  }
+-
+-  static class RenderableShadowNode extends LayoutShadowNode {
+-
+-    @SuppressWarnings({"unused", "EmptyMethod"})
+-    @ReactPropGroup(
+-        names = {
+-          ALIGN_SELF,
+-          ALIGN_ITEMS,
+-          COLLAPSABLE,
+-          FLEX,
+-          FLEX_BASIS,
+-          FLEX_DIRECTION,
+-          FLEX_GROW,
+-          FLEX_SHRINK,
+-          FLEX_WRAP,
+-          JUSTIFY_CONTENT,
+-          OVERFLOW,
+-          ALIGN_CONTENT,
+-          DISPLAY,
+-
+-          /* position */
+-          POSITION,
+-          RIGHT,
+-          TOP,
+-          BOTTOM,
+-          LEFT,
+-          START,
+-          END,
+-
+-          /* dimensions */
+-          WIDTH,
+-          HEIGHT,
+-          MIN_WIDTH,
+-          MAX_WIDTH,
+-          MIN_HEIGHT,
+-          MAX_HEIGHT,
+-
+-          /* margins */
+-          MARGIN,
+-          MARGIN_VERTICAL,
+-          MARGIN_HORIZONTAL,
+-          MARGIN_LEFT,
+-          MARGIN_RIGHT,
+-          MARGIN_TOP,
+-          MARGIN_BOTTOM,
+-          MARGIN_START,
+-          MARGIN_END,
+-
+-          /* paddings */
+-          PADDING,
+-          PADDING_VERTICAL,
+-          PADDING_HORIZONTAL,
+-          PADDING_LEFT,
+-          PADDING_RIGHT,
+-          PADDING_TOP,
+-          PADDING_BOTTOM,
+-          PADDING_START,
+-          PADDING_END,
+-          BORDER_WIDTH,
+-          BORDER_START_WIDTH,
+-          BORDER_END_WIDTH,
+-          BORDER_TOP_WIDTH,
+-          BORDER_BOTTOM_WIDTH,
+-          BORDER_LEFT_WIDTH,
+-          BORDER_RIGHT_WIDTH,
+-        })
+-    public void ignoreLayoutProps(int index, Dynamic value) {}
+-  }
+-
+-  @Override
+-  public LayoutShadowNode createShadowNodeInstance() {
+-    return new RenderableShadowNode();
+-  }
+-
+-  @Override
+-  public Class<? extends LayoutShadowNode> getShadowNodeClass() {
+-    return RenderableShadowNode.class;
+   }
+ 
+@@ -284,5 +152,5 @@
+     sMatrixDecompositionContext.reset();
+     TransformHelper.processTransform(
+-        transforms, sTransformDecompositionArray, view.getWidth(), view.getHeight(), null, false);
++        transforms, sTransformDecompositionArray, view.getWidth(), view.getHeight(), null);
+     MatrixMathHelper.decomposeMatrix(sTransformDecompositionArray, sMatrixDecompositionContext);
+     view.setTranslationX(
+@@ -401,5 +269,5 @@
+ 
+   @Override
+-  public void setTransform(VirtualView node, @Nullable ReadableArray matrix) {
++  public void setTransform(V node, @Nullable ReadableArray matrix) {
+     setTransformProperty(node, matrix);
+ 
+@@ -418,5 +286,5 @@
+   }
+ 
+-  private void invalidateSvgView(V node) {
++  private void invalidateSvgView(VirtualView node) {
+     SvgView view = node.getSvgView();
+     if (view != null) {
+@@ -430,5 +298,5 @@
+   @Override
+   protected void addEventEmitters(
+-      @Nonnull ThemedReactContext reactContext, @Nonnull VirtualView view) {
++      @Nonnull ThemedReactContext reactContext, @Nonnull V view) {
+     super.addEventEmitters(reactContext, view);
+     view.setOnHierarchyChangeListener(
+@@ -437,5 +305,5 @@
+           public void onChildViewAdded(View view, View view1) {
+             if (view instanceof VirtualView) {
+-              invalidateSvgView((V) view);
++              invalidateSvgView((VirtualView) view);
+             }
+           }
+@@ -444,5 +312,5 @@
+           public void onChildViewRemoved(View view, View view1) {
+             if (view instanceof VirtualView) {
+-              invalidateSvgView((V) view);
++              invalidateSvgView((VirtualView) view);
+             }
+           }
+@@ -457,7 +325,7 @@
+    */
+   @Override
+-  protected void onAfterUpdateTransaction(@Nonnull VirtualView node) {
++  protected void onAfterUpdateTransaction(@Nonnull V node) {
+     super.onAfterUpdateTransaction(node);
+-    invalidateSvgView((V) node);
++    invalidateSvgView(node);
+   }
+ 
+@@ -493,69 +361,4 @@
+   }
+ 
+-  @Nonnull
+-  @Override
+-  protected VirtualView createViewInstance(@Nonnull ThemedReactContext reactContext) {
+-    switch (svgClass) {
+-      case RNSVGGroup:
+-        return new GroupView(reactContext);
+-      case RNSVGPath:
+-        return new PathView(reactContext);
+-      case RNSVGCircle:
+-        return new CircleView(reactContext);
+-      case RNSVGEllipse:
+-        return new EllipseView(reactContext);
+-      case RNSVGLine:
+-        return new LineView(reactContext);
+-      case RNSVGRect:
+-        return new RectView(reactContext);
+-      case RNSVGText:
+-        return new TextView(reactContext);
+-      case RNSVGTSpan:
+-        return new TSpanView(reactContext);
+-      case RNSVGTextPath:
+-        return new TextPathView(reactContext);
+-      case RNSVGImage:
+-        return new ImageView(reactContext);
+-      case RNSVGClipPath:
+-        return new ClipPathView(reactContext);
+-      case RNSVGDefs:
+-        return new DefsView(reactContext);
+-      case RNSVGUse:
+-        return new UseView(reactContext);
+-      case RNSVGSymbol:
+-        return new SymbolView(reactContext);
+-      case RNSVGLinearGradient:
+-        return new LinearGradientView(reactContext);
+-      case RNSVGRadialGradient:
+-        return new RadialGradientView(reactContext);
+-      case RNSVGPattern:
+-        return new PatternView(reactContext);
+-      case RNSVGMask:
+-        return new MaskView(reactContext);
+-      case RNSVGFilter:
+-        return new FilterView(reactContext);
+-      case RNSVGFeBlend:
+-        return new FeBlendView(reactContext);
+-      case RNSVGFeColorMatrix:
+-        return new FeColorMatrixView(reactContext);
+-      case RNSVGFeComposite:
+-        return new FeCompositeView(reactContext);
+-      case RNSVGFeFlood:
+-        return new FeFloodView(reactContext);
+-      case RNSVGFeGaussianBlur:
+-        return new FeGaussianBlurView(reactContext);
+-      case RNSVGFeMerge:
+-        return new FeMergeView(reactContext);
+-      case RNSVGFeOffset:
+-        return new FeOffsetView(reactContext);
+-      case RNSVGMarker:
+-        return new MarkerView(reactContext);
+-      case RNSVGForeignObject:
+-        return new ForeignObjectView(reactContext);
+-      default:
+-        throw new IllegalStateException("Unexpected type " + svgClass.toString());
+-    }
+-  }
+-
+   private static final SparseArray<RenderableView> mTagToRenderableView = new SparseArray<>();
+   private static final SparseArray<Runnable> mTagToRunnable = new SparseArray<>();
+@@ -579,5 +382,5 @@
+ 
+   @Override
+-  public void onDropViewInstance(@Nonnull VirtualView view) {
++  public void onDropViewInstance(@Nonnull V view) {
+     super.onDropViewInstance(view);
+     mTagToRenderableView.remove(view.getId());
+@@ -585,5 +388,5 @@
+ }
+ /** ViewManager for Renderable RNSVG views */
+-class RenderableViewManager<T extends RenderableView> extends VirtualViewManager<T> {
++abstract class RenderableViewManager<T extends RenderableView> extends VirtualViewManager<T> {
+ 
+   RenderableViewManager(SVGClass svgclass) {
+@@ -593,9 +396,9 @@
+   public Map<String, Object> getExportedCustomDirectEventTypeConstants() {
+     Map<String, Object> eventTypes = new HashMap<>();
+-    eventTypes.put(SvgOnLayoutEvent.EVENT_NAME, MapBuilder.of("registrationName", "onSvgLayout"));
++    eventTypes.put(SvgOnLayoutEvent.EVENT_NAME, java.util.Collections.singletonMap("registrationName", "onSvgLayout"));
+     return eventTypes;
+   }
+ 
+-  static class GroupViewManagerAbstract<U extends GroupView> extends RenderableViewManager<U> {
++  static abstract class GroupViewManagerAbstract<U extends GroupView> extends RenderableViewManager<U> {
+     GroupViewManagerAbstract(SVGClass svgClass) {
+       super(svgClass);
+@@ -642,7 +445,12 @@
+   static class GroupViewManager extends GroupViewManagerAbstract<GroupView>
+       implements RNSVGGroupManagerInterface<GroupView> {
++    @Override
++    protected GroupView createViewInstance(@Nonnull ThemedReactContext context) {
++      return new GroupView(context);
++    }
++
+     GroupViewManager() {
+       super(SVGClass.RNSVGGroup);
+-      mDelegate = new RNSVGGroupManagerDelegate(this);
++      mDelegate = new RNSVGGroupManagerDelegate<>(this);
+     }
+ 
+@@ -652,7 +460,12 @@
+   static class PathViewManager extends RenderableViewManager<PathView>
+       implements RNSVGPathManagerInterface<PathView> {
++    @Override
++    protected PathView createViewInstance(@Nonnull ThemedReactContext context) {
++      return new PathView(context);
++    }
++
+     PathViewManager() {
+       super(SVGClass.RNSVGPath);
+-      mDelegate = new RNSVGPathManagerDelegate(this);
++      mDelegate = new RNSVGPathManagerDelegate<>(this);
+     }
+ 
+@@ -665,5 +478,5 @@
+   }
+ 
+-  static class TextViewManagerAbstract<K extends TextView> extends GroupViewManagerAbstract<K> {
++  static abstract class TextViewManagerAbstract<K extends TextView> extends GroupViewManagerAbstract<K> {
+     TextViewManagerAbstract(SVGClass svgClass) {
+       super(svgClass);
+@@ -737,7 +550,12 @@
+   static class TextViewManager extends TextViewManagerAbstract<TextView>
+       implements RNSVGTextManagerInterface<TextView> {
++    @Override
++    protected TextView createViewInstance(@Nonnull ThemedReactContext context) {
++      return new TextView(context);
++    }
++
+     TextViewManager() {
+       super(SVGClass.RNSVGText);
+-      mDelegate = new RNSVGTextManagerDelegate(this);
++      mDelegate = new RNSVGTextManagerDelegate<>(this);
+     }
+ 
+@@ -746,5 +564,5 @@
+     TextViewManager(SVGClass svgClass) {
+       super(svgClass);
+-      mDelegate = new RNSVGTextManagerDelegate(this);
++      mDelegate = new RNSVGTextManagerDelegate<>(this);
+     }
+   }
+@@ -752,7 +570,12 @@
+   static class TSpanViewManager extends TextViewManagerAbstract<TSpanView>
+       implements RNSVGTSpanManagerInterface<TSpanView> {
++    @Override
++    protected TSpanView createViewInstance(@Nonnull ThemedReactContext context) {
++      return new TSpanView(context);
++    }
++
+     TSpanViewManager() {
+       super(SVGClass.RNSVGTSpan);
+-      mDelegate = new RNSVGTSpanManagerDelegate(this);
++      mDelegate = new RNSVGTSpanManagerDelegate<>(this);
+     }
+ 
+@@ -761,5 +584,5 @@
+     TSpanViewManager(SVGClass svgClass) {
+       super(svgClass);
+-      mDelegate = new RNSVGTSpanManagerDelegate(this);
++      mDelegate = new RNSVGTSpanManagerDelegate<>(this);
+     }
+ 
+@@ -772,7 +595,12 @@
+   static class TextPathViewManager extends TextViewManagerAbstract<TextPathView>
+       implements RNSVGTextPathManagerInterface<TextPathView> {
++    @Override
++    protected TextPathView createViewInstance(@Nonnull ThemedReactContext context) {
++      return new TextPathView(context);
++    }
++
+     TextPathViewManager() {
+       super(SVGClass.RNSVGTextPath);
+-      mDelegate = new RNSVGTextPathManagerDelegate(this);
++      mDelegate = new RNSVGTextPathManagerDelegate<>(this);
+     }
+ 
+@@ -781,5 +609,5 @@
+     TextPathViewManager(SVGClass svgClass) {
+       super(svgClass);
+-      mDelegate = new RNSVGTextPathManagerDelegate(this);
++      mDelegate = new RNSVGTextPathManagerDelegate<>(this);
+     }
+ 
+@@ -822,7 +650,12 @@
+   static class ImageViewManager extends RenderableViewManager<ImageView>
+       implements RNSVGImageManagerInterface<ImageView> {
++    @Override
++    protected ImageView createViewInstance(@Nonnull ThemedReactContext context) {
++      return new ImageView(context);
++    }
++
+     ImageViewManager() {
+       super(SVGClass.RNSVGImage);
+-      mDelegate = new RNSVGImageManagerDelegate(this);
++      mDelegate = new RNSVGImageManagerDelegate<>(this);
+     }
+ 
+@@ -866,5 +699,5 @@
+     public Map<String, Object> getExportedCustomDirectEventTypeConstants() {
+       Map<String, Object> eventTypes = new HashMap<>();
+-      eventTypes.put(SvgLoadEvent.EVENT_NAME, MapBuilder.of("registrationName", "onLoad"));
++      eventTypes.put(SvgLoadEvent.EVENT_NAME, java.util.Collections.singletonMap("registrationName", "onLoad"));
+       return eventTypes;
+     }
+@@ -873,7 +706,12 @@
+   static class CircleViewManager extends RenderableViewManager<CircleView>
+       implements RNSVGCircleManagerInterface<CircleView> {
++    @Override
++    protected CircleView createViewInstance(@Nonnull ThemedReactContext context) {
++      return new CircleView(context);
++    }
++
+     CircleViewManager() {
+       super(SVGClass.RNSVGCircle);
+-      mDelegate = new RNSVGCircleManagerDelegate(this);
++      mDelegate = new RNSVGCircleManagerDelegate<>(this);
+     }
+ 
+@@ -898,7 +736,12 @@
+   static class EllipseViewManager extends RenderableViewManager<EllipseView>
+       implements RNSVGEllipseManagerInterface<EllipseView> {
++    @Override
++    protected EllipseView createViewInstance(@Nonnull ThemedReactContext context) {
++      return new EllipseView(context);
++    }
++
+     EllipseViewManager() {
+       super(SVGClass.RNSVGEllipse);
+-      mDelegate = new RNSVGEllipseManagerDelegate(this);
++      mDelegate = new RNSVGEllipseManagerDelegate<>(this);
+     }
+ 
+@@ -929,7 +772,12 @@
+       implements RNSVGLineManagerInterface<LineView> {
+ 
++    @Override
++    protected LineView createViewInstance(@Nonnull ThemedReactContext context) {
++      return new LineView(context);
++    }
++
+     LineViewManager() {
+       super(SVGClass.RNSVGLine);
+-      mDelegate = new RNSVGLineManagerDelegate(this);
++      mDelegate = new RNSVGLineManagerDelegate<>(this);
+     }
+ 
+@@ -960,7 +808,12 @@
+       implements RNSVGRectManagerInterface<RectView> {
+ 
++    @Override
++    protected RectView createViewInstance(@Nonnull ThemedReactContext context) {
++      return new RectView(context);
++    }
++
+     RectViewManager() {
+       super(SVGClass.RNSVGRect);
+-      mDelegate = new RNSVGRectManagerDelegate(this);
++      mDelegate = new RNSVGRectManagerDelegate<>(this);
+     }
+ 
+@@ -1000,7 +853,12 @@
+   static class ClipPathViewManager extends GroupViewManagerAbstract<ClipPathView>
+       implements RNSVGClipPathManagerInterface<ClipPathView> {
++    @Override
++    protected ClipPathView createViewInstance(@Nonnull ThemedReactContext context) {
++      return new ClipPathView(context);
++    }
++
+     ClipPathViewManager() {
+       super(SVGClass.RNSVGClipPath);
+-      mDelegate = new RNSVGClipPathManagerDelegate(this);
++      mDelegate = new RNSVGClipPathManagerDelegate<>(this);
+     }
+ 
+@@ -1011,7 +869,12 @@
+       implements RNSVGDefsManagerInterface<DefsView> {
+ 
++    @Override
++    protected DefsView createViewInstance(@Nonnull ThemedReactContext context) {
++      return new DefsView(context);
++    }
++
+     DefsViewManager() {
+       super(SVGClass.RNSVGDefs);
+-      mDelegate = new RNSVGDefsManagerDelegate(this);
++      mDelegate = new RNSVGDefsManagerDelegate<>(this);
+     }
+ 
+@@ -1022,7 +885,12 @@
+       implements RNSVGUseManagerInterface<UseView> {
+ 
++    @Override
++    protected UseView createViewInstance(@Nonnull ThemedReactContext context) {
++      return new UseView(context);
++    }
++
+     UseViewManager() {
+       super(SVGClass.RNSVGUse);
+-      mDelegate = new RNSVGUseManagerDelegate(this);
++      mDelegate = new RNSVGUseManagerDelegate<>(this);
+     }
+ 
+@@ -1057,7 +925,12 @@
+   static class SymbolManager extends GroupViewManagerAbstract<SymbolView>
+       implements RNSVGSymbolManagerInterface<SymbolView> {
++    @Override
++    protected SymbolView createViewInstance(@Nonnull ThemedReactContext context) {
++      return new SymbolView(context);
++    }
++
+     SymbolManager() {
+       super(SVGClass.RNSVGSymbol);
+-      mDelegate = new RNSVGSymbolManagerDelegate(this);
++      mDelegate = new RNSVGSymbolManagerDelegate<>(this);
+     }
+ 
+@@ -1097,7 +970,12 @@
+   static class PatternManager extends GroupViewManagerAbstract<PatternView>
+       implements RNSVGPatternManagerInterface<PatternView> {
++    @Override
++    protected PatternView createViewInstance(@Nonnull ThemedReactContext context) {
++      return new PatternView(context);
++    }
++
+     PatternManager() {
+       super(SVGClass.RNSVGPattern);
+-      mDelegate = new RNSVGPatternManagerDelegate(this);
++      mDelegate = new RNSVGPatternManagerDelegate<>(this);
+     }
+ 
+@@ -1172,7 +1050,12 @@
+   static class MaskManager extends GroupViewManagerAbstract<MaskView>
+       implements RNSVGMaskManagerInterface<MaskView> {
++    @Override
++    protected MaskView createViewInstance(@Nonnull ThemedReactContext context) {
++      return new MaskView(context);
++    }
++
+     MaskManager() {
+       super(SVGClass.RNSVGMask);
+-      mDelegate = new RNSVGMaskManagerDelegate(this);
++      mDelegate = new RNSVGMaskManagerDelegate<>(this);
+     }
+ 
+@@ -1217,7 +1100,12 @@
+   static class ForeignObjectManager extends GroupViewManagerAbstract<ForeignObjectView>
+       implements RNSVGForeignObjectManagerInterface<ForeignObjectView> {
++    @Override
++    protected ForeignObjectView createViewInstance(@Nonnull ThemedReactContext context) {
++      return new ForeignObjectView(context);
++    }
++
+     ForeignObjectManager() {
+       super(SVGClass.RNSVGForeignObject);
+-      mDelegate = new RNSVGForeignObjectManagerDelegate(this);
++      mDelegate = new RNSVGForeignObjectManagerDelegate<>(this);
+     }
+ 
+@@ -1247,7 +1135,12 @@
+   static class MarkerManager extends GroupViewManagerAbstract<MarkerView>
+       implements RNSVGMarkerManagerInterface<MarkerView> {
++    @Override
++    protected MarkerView createViewInstance(@Nonnull ThemedReactContext context) {
++      return new MarkerView(context);
++    }
++
+     MarkerManager() {
+       super(SVGClass.RNSVGMarker);
+-      mDelegate = new RNSVGMarkerManagerDelegate(this);
++      mDelegate = new RNSVGMarkerManagerDelegate<>(this);
+     }
+ 
+@@ -1318,7 +1211,12 @@
+       implements RNSVGLinearGradientManagerInterface<LinearGradientView> {
+ 
++    @Override
++    protected LinearGradientView createViewInstance(@Nonnull ThemedReactContext context) {
++      return new LinearGradientView(context);
++    }
++
+     LinearGradientManager() {
+       super(SVGClass.RNSVGLinearGradient);
+-      mDelegate = new RNSVGLinearGradientManagerDelegate(this);
++      mDelegate = new RNSVGLinearGradientManagerDelegate<>(this);
+     }
+ 
+@@ -1364,7 +1262,12 @@
+       implements RNSVGRadialGradientManagerInterface<RadialGradientView> {
+ 
++    @Override
++    protected RadialGradientView createViewInstance(@Nonnull ThemedReactContext context) {
++      return new RadialGradientView(context);
++    }
++
+     RadialGradientManager() {
+       super(SVGClass.RNSVGRadialGradient);
+-      mDelegate = new RNSVGRadialGradientManagerDelegate(this);
++      mDelegate = new RNSVGRadialGradientManagerDelegate<>(this);
+     }
+ 
+@@ -1419,7 +1322,12 @@
+   static class FilterManager extends VirtualViewManager<FilterView>
+       implements RNSVGFilterManagerInterface<FilterView> {
++    @Override
++    protected FilterView createViewInstance(@Nonnull ThemedReactContext context) {
++      return new FilterView(context);
++    }
++
+     FilterManager() {
+       super(SVGClass.RNSVGFilter);
+-      mDelegate = new RNSVGFilterManagerDelegate(this);
++      mDelegate = new RNSVGFilterManagerDelegate<>(this);
+     }
+ 
+@@ -1457,5 +1365,5 @@
+   }
+ 
+-  static class FilterPrimitiveManager<T extends FilterPrimitiveView> extends VirtualViewManager<T> {
++  static abstract class FilterPrimitiveManager<T extends FilterPrimitiveView> extends VirtualViewManager<T> {
+     protected FilterPrimitiveManager(SVGClass svgclass) {
+       super(svgclass);
+@@ -1490,7 +1398,12 @@
+   static class FeBlendManager extends FilterPrimitiveManager<FeBlendView>
+       implements RNSVGFeBlendManagerInterface<FeBlendView> {
++    @Override
++    protected FeBlendView createViewInstance(@Nonnull ThemedReactContext context) {
++      return new FeBlendView(context);
++    }
++
+     FeBlendManager() {
+       super(SVGClass.RNSVGFeBlend);
+-      mDelegate = new RNSVGFeBlendManagerDelegate(this);
++      mDelegate = new RNSVGFeBlendManagerDelegate<>(this);
+     }
+ 
+@@ -1515,7 +1428,12 @@
+   static class FeColorMatrixManager extends FilterPrimitiveManager<FeColorMatrixView>
+       implements RNSVGFeColorMatrixManagerInterface<FeColorMatrixView> {
++    @Override
++    protected FeColorMatrixView createViewInstance(@Nonnull ThemedReactContext context) {
++      return new FeColorMatrixView(context);
++    }
++
+     FeColorMatrixManager() {
+       super(SVGClass.RNSVGFeColorMatrix);
+-      mDelegate = new RNSVGFeColorMatrixManagerDelegate(this);
++      mDelegate = new RNSVGFeColorMatrixManagerDelegate<>(this);
+     }
+ 
+@@ -1540,7 +1458,12 @@
+   static class FeCompositeManager extends FilterPrimitiveManager<FeCompositeView>
+       implements RNSVGFeCompositeManagerInterface<FeCompositeView> {
++    @Override
++    protected FeCompositeView createViewInstance(@Nonnull ThemedReactContext context) {
++      return new FeCompositeView(context);
++    }
++
+     FeCompositeManager() {
+       super(SVGClass.RNSVGFeComposite);
+-      mDelegate = new RNSVGFeCompositeManagerDelegate(this);
++      mDelegate = new RNSVGFeCompositeManagerDelegate<>(this);
+     }
+ 
+@@ -1585,7 +1508,12 @@
+   static class FeFloodManager extends FilterPrimitiveManager<FeFloodView>
+       implements RNSVGFeFloodManagerInterface<FeFloodView> {
++    @Override
++    protected FeFloodView createViewInstance(@Nonnull ThemedReactContext context) {
++      return new FeFloodView(context);
++    }
++
+     FeFloodManager() {
+       super(SVGClass.RNSVGFeFlood);
+-      mDelegate = new RNSVGFeFloodManagerDelegate(this);
++      mDelegate = new RNSVGFeFloodManagerDelegate<>(this);
+     }
+ 
+@@ -1609,7 +1537,12 @@
+   static class FeGaussianBlurManager extends FilterPrimitiveManager<FeGaussianBlurView>
+       implements RNSVGFeGaussianBlurManagerInterface<FeGaussianBlurView> {
++    @Override
++    protected FeGaussianBlurView createViewInstance(@Nonnull ThemedReactContext context) {
++      return new FeGaussianBlurView(context);
++    }
++
+     FeGaussianBlurManager() {
+       super(SVGClass.RNSVGFeGaussianBlur);
+-      mDelegate = new RNSVGFeGaussianBlurManagerDelegate(this);
++      mDelegate = new RNSVGFeGaussianBlurManagerDelegate<>(this);
+     }
+ 
+@@ -1639,7 +1572,12 @@
+   static class FeMergeManager extends FilterPrimitiveManager<FeMergeView>
+       implements RNSVGFeMergeManagerInterface<FeMergeView> {
++    @Override
++    protected FeMergeView createViewInstance(@Nonnull ThemedReactContext context) {
++      return new FeMergeView(context);
++    }
++
+     FeMergeManager() {
+       super(SVGClass.RNSVGFeMerge);
+-      mDelegate = new RNSVGFeMergeManagerDelegate(this);
++      mDelegate = new RNSVGFeMergeManagerDelegate<>(this);
+     }
+ 
+@@ -1654,7 +1592,12 @@
+   static class FeOffsetManager extends FilterPrimitiveManager<FeOffsetView>
+       implements RNSVGFeOffsetManagerInterface<FeOffsetView> {
++    @Override
++    protected FeOffsetView createViewInstance(@Nonnull ThemedReactContext context) {
++      return new FeOffsetView(context);
++    }
++
+     FeOffsetManager() {
+       super(SVGClass.RNSVGFeOffset);
+-      mDelegate = new RNSVGFeOffsetManagerDelegate(this);
++      mDelegate = new RNSVGFeOffsetManagerDelegate<>(this);
+     }
+ 
+diff --git a/android/src/main/java/com/horcrux/svg/TSpanView.java b/android/src/main/java/com/horcrux/svg/TSpanView.java
+--- a/android/src/main/java/com/horcrux/svg/TSpanView.java
++++ b/android/src/main/java/com/horcrux/svg/TSpanView.java
+@@ -40,5 +40,5 @@
+ import com.facebook.react.bridge.ReactContext;
+ import com.facebook.react.bridge.ReadableMap;
+-import com.facebook.react.views.text.ReactFontManager;
++import com.facebook.react.common.assets.ReactFontManager;
+ import java.text.Bidi;
+ import java.util.ArrayList;
+diff --git a/android/src/main/java/com/horcrux/svg/ImageView.java b/android/src/main/java/com/horcrux/svg/ImageView.java
+--- a/android/src/main/java/com/horcrux/svg/ImageView.java
++++ b/android/src/main/java/com/horcrux/svg/ImageView.java
+@@ -95,5 +95,5 @@
+       Uri mUri = Uri.parse(uriString);
+       if (mUri.getScheme() == null) {
+-        ResourceDrawableIdHelper.getInstance().getResourceDrawableUri(mContext, uriString);
++        ResourceDrawableIdHelper.getResourceDrawableUri(mContext, uriString);
+       }
+     }
+@@ -142,5 +142,5 @@
+           public void onNewResultImpl(Bitmap bitmap) {
+             final EventDispatcher mEventDispatcher =
+-                UIManagerHelper.getEventDispatcherForReactTag(mContext, getId());
++                UIManagerHelper.getEventDispatcher(mContext);
+             mEventDispatcher.dispatchEvent(
+                 new SvgLoadEvent(
+diff --git a/android/src/main/java/com/horcrux/svg/VirtualView.java b/android/src/main/java/com/horcrux/svg/VirtualView.java
+--- a/android/src/main/java/com/horcrux/svg/VirtualView.java
++++ b/android/src/main/java/com/horcrux/svg/VirtualView.java
+@@ -610,5 +610,5 @@
+     }
+     EventDispatcher eventDispatcher =
+-        UIManagerHelper.getEventDispatcherForReactTag(mContext, getId());
++        UIManagerHelper.getEventDispatcher(mContext);
+     if (eventDispatcher != null) {
+       eventDispatcher.dispatchEvent(
+diff --git a/android/src/main/java/com/horcrux/svg/RenderableView.java b/android/src/main/java/com/horcrux/svg/RenderableView.java
+--- a/android/src/main/java/com/horcrux/svg/RenderableView.java
++++ b/android/src/main/java/com/horcrux/svg/RenderableView.java
+@@ -23,5 +23,4 @@
+ import android.graphics.Region;
+ import android.view.ViewParent;
+-import com.facebook.react.bridge.Arguments;
+ import com.facebook.react.bridge.ColorPropConverter;
+ import com.facebook.react.bridge.Dynamic;
+@@ -32,7 +31,8 @@
+ import com.facebook.react.bridge.ReadableMap;
+ import com.facebook.react.bridge.ReadableType;
+-import com.facebook.react.bridge.WritableMap;
+ import com.facebook.react.touch.ReactHitSlopView;
+-import com.facebook.react.uimanager.events.RCTEventEmitter;
++import com.facebook.react.uimanager.UIManagerHelper;
++import com.facebook.react.uimanager.events.EventDispatcher;
++import com.horcrux.svg.events.SvgOnLayoutEvent;
+ import com.facebook.react.uimanager.PointerEvents;
+ import java.lang.reflect.Field;
+@@ -103,9 +103,9 @@
+ 
+   public void onReceiveNativeEvent() {
+-    WritableMap event = Arguments.createMap();
+-    ReactContext reactContext = (ReactContext)getContext();
+-    reactContext
+-        .getJSModule(RCTEventEmitter.class)
+-        .receiveEvent(getId(), "topSvgLayout", event);
++    EventDispatcher dispatcher = UIManagerHelper.getEventDispatcher((ReactContext) getContext());
++    if (dispatcher != null) {
++      dispatcher.dispatchEvent(new SvgOnLayoutEvent(
++          UIManagerHelper.getSurfaceId(this), getId(), getLeft(), getTop(), getWidth(), getHeight()));
++    }
+   }
+ 
