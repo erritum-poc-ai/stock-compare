@@ -2,6 +2,9 @@ packages:
   - apps/*
   - packages/*
 
+# Keep patch_hash= out of native paths. Android Prefab parses "=" as an option separator.
+virtualStoreDirMaxLength: 50
+
 allowBuilds:
   esbuild: true
 
