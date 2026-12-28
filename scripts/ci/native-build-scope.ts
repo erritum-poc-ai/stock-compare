@@ -8,7 +8,7 @@
 const DOCUMENTATION_ONLY = /^(?:LICENSE|(?:docs\/(?:[^/\r\n]+\/)*)?[^/\r\n]+\.md)$/u;
 // Expo fingerprints can miss pnpm patches that change compiled dependency sources.
 const BUILD_TOOLING =
-  /^(?:\.github\/workflows\/ci\.yml|patches\/.*|scripts\/(?:ci\/.*|package\.json)|\.nvmrc)$/su;
+  /^(?:\.github\/workflows\/ci\.yml|apps\/client\/hermes-globals\.def|patches\/.*|scripts\/(?:ci\/.*|package\.json)|\.nvmrc)$/su;
 const WEB_DEPLOYMENT_ONLY =
   /^(?:\.landing-zone\.json|\.dockerignore|\.github\/workflows\/(?:container-web|terraform-azure-dev|publish-ghcr-images)\.yml|apps\/client\/(?:Dockerfile|nginx\.conf\.template)|infra\/dev\/[^\r\n]+)$/u;
 

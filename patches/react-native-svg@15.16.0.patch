@@ -1657,6 +1657,9 @@ diff --git a/apple/Text/RNSVGTSpan.mm b/apple/Text/RNSVGTSpan.mm
 +++ b/apple/Text/RNSVGTSpan.mm
 @@ -7,0 +8 @@
 +#include <vector>
+@@ -66 +67 @@
+-- (void)updateProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
++- (void)applySVGProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
 @@ -935,3 +936,6 @@
 -    CFIndex indices[runGlyphCount];
 -    CGSize advances[runGlyphCount];
@@ -1706,3 +1709,178 @@ diff --git a/apple/Elements/RNSVGSvgView.h b/apple/Elements/RNSVGSvgView.h
 +#if !defined(RCT_NEW_ARCH_ENABLED) || TARGET_OS_OSX
 @@ -37,0 +39 @@
 +#endif
+diff --git a/apple/Elements/RNSVGClipPath.mm b/apple/Elements/RNSVGClipPath.mm
+--- a/apple/Elements/RNSVGClipPath.mm
++++ b/apple/Elements/RNSVGClipPath.mm
+@@ -46 +46 @@
+-- (void)updateProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
++- (void)applySVGProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
+diff --git a/apple/Elements/RNSVGForeignObject.mm b/apple/Elements/RNSVGForeignObject.mm
+--- a/apple/Elements/RNSVGForeignObject.mm
++++ b/apple/Elements/RNSVGForeignObject.mm
+@@ -48 +48 @@
+-- (void)updateProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
++- (void)applySVGProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
+diff --git a/apple/Elements/RNSVGGroup.mm b/apple/Elements/RNSVGGroup.mm
+--- a/apple/Elements/RNSVGGroup.mm
++++ b/apple/Elements/RNSVGGroup.mm
+@@ -50 +50 @@
+-- (void)updateProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
++- (void)applySVGProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
+diff --git a/apple/Elements/RNSVGImage.mm b/apple/Elements/RNSVGImage.mm
+--- a/apple/Elements/RNSVGImage.mm
++++ b/apple/Elements/RNSVGImage.mm
+@@ -79 +79 @@
+-- (void)updateProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
++- (void)applySVGProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
+@@ -105 +104,0 @@
+-  [super updateProps:props oldProps:oldProps];
+diff --git a/apple/Elements/RNSVGLinearGradient.mm b/apple/Elements/RNSVGLinearGradient.mm
+--- a/apple/Elements/RNSVGLinearGradient.mm
++++ b/apple/Elements/RNSVGLinearGradient.mm
+@@ -47 +47 @@
+-- (void)updateProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
++- (void)applySVGProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
+diff --git a/apple/Elements/RNSVGMarker.mm b/apple/Elements/RNSVGMarker.mm
+--- a/apple/Elements/RNSVGMarker.mm
++++ b/apple/Elements/RNSVGMarker.mm
+@@ -49 +49 @@
+-- (void)updateProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
++- (void)applySVGProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
+diff --git a/apple/Elements/RNSVGMask.mm b/apple/Elements/RNSVGMask.mm
+--- a/apple/Elements/RNSVGMask.mm
++++ b/apple/Elements/RNSVGMask.mm
+@@ -48 +48 @@
+-- (void)updateProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
++- (void)applySVGProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
+diff --git a/apple/Elements/RNSVGPath.mm b/apple/Elements/RNSVGPath.mm
+--- a/apple/Elements/RNSVGPath.mm
++++ b/apple/Elements/RNSVGPath.mm
+@@ -48 +48 @@
+-- (void)updateProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
++- (void)applySVGProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
+diff --git a/apple/Elements/RNSVGPattern.mm b/apple/Elements/RNSVGPattern.mm
+--- a/apple/Elements/RNSVGPattern.mm
++++ b/apple/Elements/RNSVGPattern.mm
+@@ -48 +48 @@
+-- (void)updateProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
++- (void)applySVGProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
+diff --git a/apple/Elements/RNSVGRadialGradient.mm b/apple/Elements/RNSVGRadialGradient.mm
+--- a/apple/Elements/RNSVGRadialGradient.mm
++++ b/apple/Elements/RNSVGRadialGradient.mm
+@@ -45 +45 @@
+-- (void)updateProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
++- (void)applySVGProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
+diff --git a/apple/Elements/RNSVGSymbol.mm b/apple/Elements/RNSVGSymbol.mm
+--- a/apple/Elements/RNSVGSymbol.mm
++++ b/apple/Elements/RNSVGSymbol.mm
+@@ -46 +46 @@
+-- (void)updateProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
++- (void)applySVGProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
+diff --git a/apple/Elements/RNSVGUse.mm b/apple/Elements/RNSVGUse.mm
+--- a/apple/Elements/RNSVGUse.mm
++++ b/apple/Elements/RNSVGUse.mm
+@@ -47 +47 @@
+-- (void)updateProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
++- (void)applySVGProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
+diff --git a/apple/Filters/RNSVGFeBlend.mm b/apple/Filters/RNSVGFeBlend.mm
+--- a/apple/Filters/RNSVGFeBlend.mm
++++ b/apple/Filters/RNSVGFeBlend.mm
+@@ -39 +39 @@
+-- (void)updateProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
++- (void)applySVGProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
+diff --git a/apple/Filters/RNSVGFeColorMatrix.mm b/apple/Filters/RNSVGFeColorMatrix.mm
+--- a/apple/Filters/RNSVGFeColorMatrix.mm
++++ b/apple/Filters/RNSVGFeColorMatrix.mm
+@@ -39 +39 @@
+-- (void)updateProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
++- (void)applySVGProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
+diff --git a/apple/Filters/RNSVGFeComposite.mm b/apple/Filters/RNSVGFeComposite.mm
+--- a/apple/Filters/RNSVGFeComposite.mm
++++ b/apple/Filters/RNSVGFeComposite.mm
+@@ -43 +43 @@
+-- (void)updateProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
++- (void)applySVGProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
+diff --git a/apple/Filters/RNSVGFeFlood.mm b/apple/Filters/RNSVGFeFlood.mm
+--- a/apple/Filters/RNSVGFeFlood.mm
++++ b/apple/Filters/RNSVGFeFlood.mm
+@@ -39 +39 @@
+-- (void)updateProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
++- (void)applySVGProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
+diff --git a/apple/Filters/RNSVGFeGaussianBlur.mm b/apple/Filters/RNSVGFeGaussianBlur.mm
+--- a/apple/Filters/RNSVGFeGaussianBlur.mm
++++ b/apple/Filters/RNSVGFeGaussianBlur.mm
+@@ -40 +40 @@
+-- (void)updateProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
++- (void)applySVGProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
+diff --git a/apple/Filters/RNSVGFeMerge.mm b/apple/Filters/RNSVGFeMerge.mm
+--- a/apple/Filters/RNSVGFeMerge.mm
++++ b/apple/Filters/RNSVGFeMerge.mm
+@@ -38 +38 @@
+-- (void)updateProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
++- (void)applySVGProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
+diff --git a/apple/Filters/RNSVGFeOffset.mm b/apple/Filters/RNSVGFeOffset.mm
+--- a/apple/Filters/RNSVGFeOffset.mm
++++ b/apple/Filters/RNSVGFeOffset.mm
+@@ -41 +41 @@
+-- (void)updateProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
++- (void)applySVGProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
+diff --git a/apple/Filters/RNSVGFilter.mm b/apple/Filters/RNSVGFilter.mm
+--- a/apple/Filters/RNSVGFilter.mm
++++ b/apple/Filters/RNSVGFilter.mm
+@@ -47 +47 @@
+-- (void)updateProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
++- (void)applySVGProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
+diff --git a/apple/Shapes/RNSVGCircle.mm b/apple/Shapes/RNSVGCircle.mm
+--- a/apple/Shapes/RNSVGCircle.mm
++++ b/apple/Shapes/RNSVGCircle.mm
+@@ -47 +47 @@
+-- (void)updateProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
++- (void)applySVGProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
+diff --git a/apple/Shapes/RNSVGEllipse.mm b/apple/Shapes/RNSVGEllipse.mm
+--- a/apple/Shapes/RNSVGEllipse.mm
++++ b/apple/Shapes/RNSVGEllipse.mm
+@@ -47 +47 @@
+-- (void)updateProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
++- (void)applySVGProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
+diff --git a/apple/Shapes/RNSVGLine.mm b/apple/Shapes/RNSVGLine.mm
+--- a/apple/Shapes/RNSVGLine.mm
++++ b/apple/Shapes/RNSVGLine.mm
+@@ -47 +47 @@
+-- (void)updateProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
++- (void)applySVGProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
+diff --git a/apple/Shapes/RNSVGRect.mm b/apple/Shapes/RNSVGRect.mm
+--- a/apple/Shapes/RNSVGRect.mm
++++ b/apple/Shapes/RNSVGRect.mm
+@@ -47 +47 @@
+-- (void)updateProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
++- (void)applySVGProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
+diff --git a/apple/Text/RNSVGText.mm b/apple/Text/RNSVGText.mm
+--- a/apple/Text/RNSVGText.mm
++++ b/apple/Text/RNSVGText.mm
+@@ -56 +56 @@
+-- (void)updateProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
++- (void)applySVGProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
+diff --git a/apple/Text/RNSVGTextPath.mm b/apple/Text/RNSVGTextPath.mm
+--- a/apple/Text/RNSVGTextPath.mm
++++ b/apple/Text/RNSVGTextPath.mm
+@@ -46 +46 @@
+-- (void)updateProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
++- (void)applySVGProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
+diff --git a/apple/RNSVGNode.mm b/apple/RNSVGNode.mm
+--- a/apple/RNSVGNode.mm
++++ b/apple/RNSVGNode.mm
+@@ -66,0 +67,13 @@
++// SVG subclasses have distinct generated props even when their Objective-C
++// classes inherit from one another. Dispatch only to the concrete converter,
++// then finish the Fabric lifecycle once, as in the image component.
++- (void)applySVGProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
++{
++}
++
++- (void)updateProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
++{
++  [self applySVGProps:props oldProps:oldProps];
++  [super updateProps:props oldProps:oldProps];
++}
++

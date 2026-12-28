@@ -971,3 +971,24 @@ diff --git a/ios/Interfaces/FileSystem/EXFileSystemInterface.h b/ios/Interfaces/
 @@ -23,0 +26,2 @@
 +
 +NS_ASSUME_NONNULL_END
+diff --git a/ios/Core/Modules/CoreModule.swift b/ios/Core/Modules/CoreModule.swift
+--- a/ios/Core/Modules/CoreModule.swift
++++ b/ios/Core/Modules/CoreModule.swift
+@@ -6,0 +7,6 @@
++// AppContext owns this module directly. Keep it out of the generated
++// provider so the global Expo object has exactly one instance per context.
++internal func makeCoreModule(appContext: AppContext) -> AnyModule {
++  CoreModule(appContext: appContext)
++}
++
+@@ -9,2 +15,2 @@
+-internal final class CoreModule: Module {
+-  internal func definition() -> ModuleDefinition {
++private final class CoreModule: Module {
++  func definition() -> ModuleDefinition {
+diff --git a/ios/Core/AppContext.swift b/ios/Core/AppContext.swift
+--- a/ios/Core/AppContext.swift
++++ b/ios/Core/AppContext.swift
+@@ -171 +171 @@
+-  internal private(set) lazy var coreModule = CoreModule(appContext: self)
++  internal private(set) lazy var coreModule = makeCoreModule(appContext: self)

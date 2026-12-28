@@ -80,3 +80,8 @@ diff --git a/ios/EXConstantsObjC/EXConstantsService.m b/ios/EXConstantsObjC/EXCo
 +        }
 +      }
 +    }
+diff --git a/ios/EXConstantsObjC/include/EXConstants/EXConstantsService.h b/ios/EXConstantsObjC/include/EXConstants/EXConstantsService.h
+--- a/ios/EXConstantsObjC/include/EXConstants/EXConstantsService.h
++++ b/ios/EXConstantsObjC/include/EXConstants/EXConstantsService.h
+@@ -18 +17,0 @@
+-+ (NSNumber *)deviceYear;

@@ -7,3 +7,12 @@ diff --git a/ios/AssetModule.swift b/ios/AssetModule.swift
 @@ -10 +10 @@
 -internal final class UnableToSaveAssetToDirectoryException: GenericException<URL> {
 +internal final class UnableToSaveAssetToDirectoryException: GenericException<URL>, @unchecked Sendable {
+diff --git a/build/ImageAssets.js b/build/ImageAssets.js
+--- a/build/ImageAssets.js
++++ b/build/ImageAssets.js
+@@ -6 +6 @@
+-    if (typeof window === 'undefined') {
++    if (typeof window === 'undefined' || typeof window.Image !== 'function') {
+@@ -14 +14 @@
+-        const img = new Image();
++        const img = new window.Image();

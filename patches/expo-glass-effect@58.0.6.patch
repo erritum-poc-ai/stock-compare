@@ -1,0 +1,19 @@
+diff --git a/ios/GlassEffectModule.swift b/ios/GlassEffectModule.swift
+--- a/ios/GlassEffectModule.swift
++++ b/ios/GlassEffectModule.swift
+@@ -3,0 +4,6 @@
++
++// This runtime probe also runs on early iOS 26 builds where the
++// Objective-C factory can be missing. Do not instantiate it to probe.
++@objc protocol GlassEffectFactory {
++  @objc(effectWithStyle:) static func effect(withStyle style: Int) -> NSObject
++}
+@@ -33 +39 @@
+-        let respondsToSelector = glassEffectClass.responds(to: Selector(("effectWithStyle:")))
++        let respondsToSelector = glassEffectClass.responds(to: #selector(GlassEffectFactory.effect(withStyle:)))
+diff --git a/ios/GlassView.swift b/ios/GlassView.swift
+--- a/ios/GlassView.swift
++++ b/ios/GlassView.swift
+@@ -47 +47 @@
+-      let respondsToSelector = glassEffectClass.responds(to: Selector(("effectWithStyle:")))
++      let respondsToSelector = glassEffectClass.responds(to: #selector(GlassEffectFactory.effect(withStyle:)))

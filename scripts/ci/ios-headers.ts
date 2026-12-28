@@ -2,8 +2,9 @@
 // CocoaPods installs Debug first. Select Release with RN's own script so its
 // build phase sees the matching marker and leaves these headers in place.
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync, chmodSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync, writeFileSync, chmodSync, realpathSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { createRequire } from 'node:module';
 
 const version = '0.88.2';
 const root = 'React-Core-prebuilt';
@@ -170,6 +171,26 @@ edit(join(root, 'Headers/react/renderer/mounting/ShadowViewMutation.h'), [
     '$1  [[deprecated("Pass parentTag instead of parentShadowView.")]]\n  static ShadowViewMutation',
   ],
 ]);
+
+// Each Expo pod also swaps its Debug headers during the build. Use the
+// same resolver and marker as the pod build phases before editing Release.
+const expoRequire = createRequire(realpathSync('../../node_modules/expo/package.json'));
+const autolinking = dirname(expoRequire.resolve('expo-modules-autolinking/package.json'));
+for (const pod of ['ExpoModulesCore', 'ExpoFileSystem']) {
+  execFileSync(
+    process.execPath,
+    [
+      join(autolinking, 'scripts/ios/replace-xcframework.js'),
+      '-c',
+      'Release',
+      '-m',
+      pod,
+      '-x',
+      resolve(pod),
+    ],
+    { stdio: 'inherit' },
+  );
+}
 
 // Expo distributes these interfaces separately from the pnpm sources.
 // Apply the same nullability contracts to the simulator's public headers.

@@ -25,6 +25,7 @@ describe('needsNativeBuild', () => {
     'packages/core/src/index.ts',
     'apps/api/src/app.ts',
     'scripts/ci/native-build-scope.ts',
+    'apps/client/hermes-globals.def',
     '.nvmrc',
     'docs.ts',
     'docs/example.ts',
@@ -74,6 +75,7 @@ describe('native scope on main', () => {
     'packages/core/src/index.ts',
     'apps/api/src/app.ts',
     'pnpm-lock.yaml',
+    'apps/client/hermes-globals.def',
     '.nvmrc',
     '.github/workflows/ci.yml',
     'scripts/ci/native-build-scope.ts',
@@ -105,6 +107,7 @@ describe('changesBuildTooling', () => {
     'scripts/ci/native-build-scope.ts',
     'scripts/package.json',
     'patches/react-native-svg@15.16.0.patch',
+    'apps/client/hermes-globals.def',
     '.nvmrc',
   ])('reports %s as a build tooling change', (file) => {
     expect(changesBuildTooling(diff('apps/api/src/app.ts', file))).toBe(true);
