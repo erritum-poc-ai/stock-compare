@@ -205,6 +205,7 @@ jobs:
     timeout-minutes: 45
     env:
       CI_GRADLE_VERSION: '9.9.4'
+      CI_AGP_VERSION: '9.5.3'
       CI_KOTLIN_VERSION: '2.3.21'
       CCACHE_MAXSIZE: 2G
       # react-native-worklets builds with precompiled headers; without this sloppiness ccache
@@ -253,7 +254,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.ccache
-          key: ccache-android-v2-${{ runner.os }}-${{ runner.arch }}-jdk17-${{ steps.android-project.outputs.fingerprint }}-${{ env.CI_GRADLE_VERSION }}-${{ env.CI_KOTLIN_VERSION }}
+          key: ccache-android-v2-${{ runner.os }}-${{ runner.arch }}-jdk17-${{ steps.android-project.outputs.fingerprint }}-${{ env.CI_GRADLE_VERSION }}-${{ env.CI_AGP_VERSION }}-${{ env.CI_KOTLIN_VERSION }}
           restore-keys: |
             ccache-android-v2-
             ccache-android-v1-
@@ -310,10 +311,14 @@ jobs:
           import sys
           import xml.etree.ElementTree as ET
           android = "{http://schemas.android.com/apk/res/android}"
-          entries = ET.parse(sys.stdin).findall("./application/meta-data")
+          root = ET.parse(sys.stdin).getroot()
+          entries = root.findall("./application/meta-data")
           values = [e.get(android + "value") for e in entries if e.get(android + "name") == "com.facebook.soloader.enabled"]
           if values != ["true"]:
               sys.exit(f"Unexpected SoLoader values: {values}")
+          providers = [e for e in root.findall("./application/provider") if e.get(android + "name") == "expo.modules.filesystem.FileSystemFileProvider"]
+          if len(providers) != 1 or providers[0].get(android + "authorities") != root.get("package") + ".FileSystemFileProvider" or providers[0].get(android + "exported") != "false" or providers[0].get(android + "grantUriPermissions") != "true":
+              sys.exit("Unexpected Expo FileSystem provider configuration")
           '
           done
       - name: Upload compiler cache log

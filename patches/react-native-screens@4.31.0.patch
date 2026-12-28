@@ -24,14 +24,23 @@ diff --git a/android/src/main/java/com/swmansion/rnscreens/RNScreensPackage.kt b
 diff --git a/android/src/main/java/com/swmansion/rnscreens/Screen.kt b/android/src/main/java/com/swmansion/rnscreens/Screen.kt
 --- a/android/src/main/java/com/swmansion/rnscreens/Screen.kt
 +++ b/android/src/main/java/com/swmansion/rnscreens/Screen.kt
-@@ -58,5 +58,5 @@
+@@ -53,10 +53,13 @@
+ 
+     val sheetBehavior: BottomSheetBehavior<Screen>?
+-        get() = (layoutParams as? CoordinatorLayout.LayoutParams)?.behavior as? BottomSheetBehavior<Screen>
++        get() {
++            val params = layoutParams as? CoordinatorLayout.LayoutParams ?: return null
++            return if (params.behavior is BottomSheetBehavior<*>) BottomSheetBehavior.from(this) else null
++        }
+ 
+     internal val sheetAnimationCoordinator: SheetAnimationCoordinator by lazy { SheetAnimationCoordinator(this) }
  
      val reactEventDispatcher: EventDispatcher?
 -        get() = UIManagerHelper.getEventDispatcherForReactTag(reactContext, id)
 +        get() = UIManagerHelper.getEventDispatcher(reactContext)
  
      var fragmentWrapper: ScreenFragmentWrapper? = null
-@@ -523,5 +523,5 @@
+@@ -523,5 +526,5 @@
          val surfaceId = UIManagerHelper.getSurfaceId(screenContext)
          UIManagerHelper
 -            .getEventDispatcherForReactTag(screenContext, id)
@@ -41,6 +50,13 @@ diff --git a/android/src/main/java/com/swmansion/rnscreens/Screen.kt b/android/s
 diff --git a/android/src/main/java/com/swmansion/rnscreens/ScreenContainer.kt b/android/src/main/java/com/swmansion/rnscreens/ScreenContainer.kt
 --- a/android/src/main/java/com/swmansion/rnscreens/ScreenContainer.kt
 +++ b/android/src/main/java/com/swmansion/rnscreens/ScreenContainer.kt
+@@ -71,5 +71,5 @@
+         if (view === focusedChild) {
+             (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
+-                .hideSoftInputFromWindow(windowToken, InputMethodManager.HIDE_NOT_ALWAYS)
++                .hideSoftInputFromWindow(windowToken, 0)
+         }
+         super.removeView(view)
 @@ -250,5 +250,5 @@
              val surfaceId = UIManagerHelper.getSurfaceId(context)
              UIManagerHelper
@@ -106,6 +122,57 @@ diff --git a/android/src/main/java/com/swmansion/rnscreens/ScreenStackFragment.k
 +                .getEventDispatcher(reactContext)
                  ?.dispatchEvent(ScreenDismissedEvent(surfaceId, screen.id))
          }
+@@ -238,8 +238,8 @@
+             coordinatorLayout.addView(appBarLayout)
+             if (isToolbarShadowHidden) {
+-                appBarLayout?.targetElevation = 0f
++                appBarLayout?.stateListAnimator = null
++                appBarLayout?.elevation = 0f
+             }
+             toolbar?.let { appBarLayout?.addView(it.recycle()) }
+-            setHasOptionsMenu(true)
+         } else {
+             screen.clipToOutline = true
+@@ -330,4 +330,7 @@
+     ) {
+         super.onViewCreated(view, savedInstanceState)
++        if (!screen.usesFormSheetPresentation()) {
++            requireActivity().addMenuProvider(toolbarMenuProvider, viewLifecycleOwner, androidx.lifecycle.Lifecycle.State.RESUMED)
++        }
+     }
+ 
+@@ -452,20 +455,17 @@
+     }
+ 
+-    override fun onPrepareOptionsMenu(menu: Menu) {
+-        // If the screen is a transparent modal with hidden header we don't want to update the toolbar
+-        // menu because it may erase the menu of the previous screen (which is still visible in these
+-        // circumstances). See here: https://github.com/software-mansion/react-native-screens/issues/2271
+-        if (!screen.isTranslucent() || screen.headerConfig?.isHeaderHidden == false) {
++    private val toolbarMenuProvider = object : androidx.core.view.MenuProvider {
++        override fun onPrepareMenu(menu: Menu) {
++            // A transparent modal with a hidden header leaves the previous toolbar visible.
++            if (!screen.isTranslucent() || screen.headerConfig?.isHeaderHidden == false) {
++                updateToolbarMenu(menu)
++            }
++        }
++
++        override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
+             updateToolbarMenu(menu)
+         }
+-        return super.onPrepareOptionsMenu(menu)
+-    }
+-
+-    override fun onCreateOptionsMenu(
+-        menu: Menu,
+-        inflater: MenuInflater,
+-    ) {
+-        updateToolbarMenu(menu)
+-        return super.onCreateOptionsMenu(menu, inflater)
++
++        override fun onMenuItemSelected(menuItem: MenuItem) = false
+     }
+ 
 diff --git a/android/src/main/java/com/swmansion/rnscreens/ScreenStackHeaderConfig.kt b/android/src/main/java/com/swmansion/rnscreens/ScreenStackHeaderConfig.kt
 --- a/android/src/main/java/com/swmansion/rnscreens/ScreenStackHeaderConfig.kt
 +++ b/android/src/main/java/com/swmansion/rnscreens/ScreenStackHeaderConfig.kt
@@ -292,3 +359,22 @@ diff --git a/android/build.gradle b/android/build.gradle
 +        url = "${reactNativeRootDir}/android"
      }
  
+diff --git a/android/src/main/java/com/swmansion/rnscreens/ScreenWindowTraits.kt b/android/src/main/java/com/swmansion/rnscreens/ScreenWindowTraits.kt
+--- a/android/src/main/java/com/swmansion/rnscreens/ScreenWindowTraits.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/ScreenWindowTraits.kt
+@@ -46,10 +46,9 @@
+                         ).build()
+                 } else {
+-                    return defaultInsets.replaceSystemWindowInsets(
+-                        defaultInsets.systemWindowInsetLeft,
+-                        0,
+-                        defaultInsets.systemWindowInsetRight,
+-                        defaultInsets.systemWindowInsetBottom,
+-                    )
++                    val bars = defaultInsets.getInsets(WindowInsetsCompat.Type.navigationBars())
++                    return WindowInsetsCompat.Builder(defaultInsets)
++                        .setInsets(WindowInsetsCompat.Type.statusBars(), Insets.NONE)
++                        .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(bars.left, 0, bars.right, bars.bottom))
++                        .build()
+                 }
+             }
