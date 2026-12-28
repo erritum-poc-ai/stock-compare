@@ -1,0 +1,31 @@
+diff --git a/android/build.gradle b/android/build.gradle
+--- a/android/build.gradle
++++ b/android/build.gradle
+@@ -87,5 +87,5 @@
+ android {
+     compileSdkVersion safeExtGet('compileSdkVersion', 28)
+-    namespace "com.horcrux.svg"
++    namespace = "com.horcrux.svg"
+     def agpVersion = com.android.Version.ANDROID_GRADLE_PLUGIN_VERSION
+     if (agpVersion.tokenize('.')[0].toInteger() >= 8) {
+@@ -100,5 +100,5 @@
+     }
+     if (rootProject.hasProperty("ndkVersion")) {
+-        ndkVersion rootProject.ext.ndkVersion
++        ndkVersion = rootProject.ext.ndkVersion
+     }
+ 
+@@ -112,5 +112,5 @@
+     }
+     lintOptions {
+-        abortOnError false
++        abortOnError = false
+     }
+ 
+@@ -132,5 +132,5 @@
+     maven {
+         // All of React Native (JS, Obj-C sources, Android binaries) is installed from npm
+-        url "$rootDir/../node_modules/react-native/android"
++        url = "$rootDir/../node_modules/react-native/android"
+     }
+ }

@@ -1,0 +1,10 @@
+diff --git a/android/expo-gradle-plugin/expo-autolinking-plugin/src/main/kotlin/expo/modules/plugin/ExpoAutolinkingPlugin.kt b/android/expo-gradle-plugin/expo-autolinking-plugin/src/main/kotlin/expo/modules/plugin/ExpoAutolinkingPlugin.kt
+--- a/android/expo-gradle-plugin/expo-autolinking-plugin/src/main/kotlin/expo/modules/plugin/ExpoAutolinkingPlugin.kt
++++ b/android/expo-gradle-plugin/expo-autolinking-plugin/src/main/kotlin/expo/modules/plugin/ExpoAutolinkingPlugin.kt
+@@ -46,5 +46,5 @@
+       project.evaluationDependsOn(subproject.path)
+       // Adds the subproject as a dependency to the current project (expo package).
+-      project.dependencies.add("api", subproject)
++      project.dependencies.add("api", project.dependencies.project(mapOf("path" to subproject.path)))
+ 
+       project.logger.quiet("  - ${subproject.name.withColor(Colors.GREEN)} (${subproject.version})")

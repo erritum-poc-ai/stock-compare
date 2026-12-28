@@ -18,3 +18,56 @@ diff --git a/android/src/main/java/com/th3rdwave/safeareacontext/SafeAreaProvide
 +  UIManagerHelper.getEventDispatcher(reactContext)
        ?.dispatchEvent(
            InsetsChangeEvent(
+diff --git a/android/build.gradle b/android/build.gradle
+--- a/android/build.gradle
++++ b/android/build.gradle
+@@ -1,4 +1,4 @@
+ buildscript {
+-    def kotlin_version = rootProject.ext.has('kotlinVersion') ? rootProject.ext.get('kotlinVersion') : project.properties['RNSAC_kotlinVersion']
++    def kotlin_version = rootProject.ext.has('kotlinVersion') ? rootProject.ext.get('kotlinVersion') : project.providers.gradleProperty('RNSAC_kotlinVersion').orNull
+ 
+     repositories {
+@@ -58,7 +58,7 @@
+     def agpVersion = com.android.Version.ANDROID_GRADLE_PLUGIN_VERSION
+     if (agpVersion.tokenize('.')[0].toInteger() >= 7) {
+-        namespace "com.th3rdwave.safeareacontext"
++        namespace = "com.th3rdwave.safeareacontext"
+         buildFeatures {
+-            buildConfig true
++            buildConfig = true
+         }
+     }
+@@ -72,5 +72,5 @@
+     }
+     if (rootProject.hasProperty("ndkVersion")) {
+-        ndkVersion rootProject.ext.ndkVersion
++        ndkVersion = rootProject.ext.ndkVersion
+     }
+ 
+@@ -88,5 +88,5 @@
+ 
+     lintOptions{
+-        abortOnError false
++        abortOnError = false
+     }
+ 
+@@ -110,5 +110,5 @@
+ 
+ def reactNativeArchitectures() {
+-    def value = project.getProperties().get("reactNativeArchitectures")
++    def value = project.providers.gradleProperty("reactNativeArchitectures").orNull
+     return value ? value.split(",") : [
+         "armeabi-v7a",
+@@ -123,10 +123,10 @@
+     maven {
+         // All of React Native (JS, Obj-C sources, Android binaries) is installed from npm
+-        url "$rootDir/../node_modules/react-native/android"
++        url = "$rootDir/../node_modules/react-native/android"
+     }
+     mavenCentral()
+ }
+ 
+-def kotlin_version = getExtOrDefault('kotlinVersion', project.properties['RNSAC_kotlinVersion'])
++def kotlin_version = getExtOrDefault('kotlinVersion', project.providers.gradleProperty('RNSAC_kotlinVersion').orNull)
+ 
+ dependencies {

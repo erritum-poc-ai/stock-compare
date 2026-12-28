@@ -298,6 +298,16 @@ jobs:
           set -euo pipefail
           for apk in app/build/outputs/apk/release/*.apk; do
             unzip -p "$apk" assets/app.config | jq -e '.slug == "stock-compare"'
+            "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest print "$apk" |
+              python3 -c '
+          import sys
+          import xml.etree.ElementTree as ET
+          android = "{http://schemas.android.com/apk/res/android}"
+          entries = ET.parse(sys.stdin).findall("./application/meta-data")
+          values = [e.get(android + "value") for e in entries if e.get(android + "name") == "com.facebook.soloader.enabled"]
+          if values != ["true"]:
+              sys.exit(f"Unexpected SoLoader values: {values}")
+          '
           done
       - name: Upload compiler cache log
         if: ${{ !cancelled() }}

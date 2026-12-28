@@ -1,5 +1,7 @@
 import {
+  AndroidConfig,
   type ConfigPlugin,
+  withAndroidManifest,
   withAppBuildGradle,
   withGradleProperties,
   withMainActivity,
@@ -8,6 +10,22 @@ import {
 
 // SDK 58's template opts out of AGP 9's defaults and applies a second Kotlin plugin.
 const withAndroidDefaults: ConfigPlugin = (config) => {
+  // Expo requires SoLoader enabled. Resolve the conflicting library manifests at app level.
+  config = withAndroidManifest(config, (mod) => {
+    const app = AndroidConfig.Manifest.getMainApplicationOrThrow(mod.modResults);
+    mod.modResults.manifest.$['xmlns:tools'] ??= 'http://schemas.android.com/tools';
+    const name = 'com.facebook.soloader.enabled';
+    const attrs = {
+      'android:name': name,
+      'android:value': 'true',
+      'tools:replace': 'android:value',
+    };
+    app['meta-data'] = [
+      ...(app['meta-data'] ?? []).filter((entry) => entry.$['android:name'] !== name),
+      { $: attrs },
+    ];
+    return mod;
+  });
   config = withGradleProperties(config, (mod) => {
     mod.modResults = mod.modResults.filter(
       (entry) =>

@@ -1,0 +1,10 @@
+diff --git a/android/build.gradle b/android/build.gradle
+--- a/android/build.gradle
++++ b/android/build.gradle
+@@ -8,5 +8,5 @@
+ 
+ android {
+-  namespace "expo.modules.webview"
++  namespace = "expo.modules.webview"
+   defaultConfig {
+     versionCode 1
