@@ -13,4 +13,18 @@ resource "azurerm_key_vault" "dev" {
   purge_protection_enabled   = true
   soft_delete_retention_days = 7
   tags                       = local.required_tags
+
+  network_acls {
+    default_action             = "Deny"
+    bypass                     = "None"
+    ip_rules                   = var.vault_operator_ips
+    virtual_network_subnet_ids = var.vault_app_subnets
+  }
+
+  lifecycle {
+    precondition {
+      condition     = !var.tiingo_secret_enabled || length(var.vault_app_subnets) > 0
+      error_message = "Verify a Key Vault service endpoint on the app subnet before enabling the secret."
+    }
+  }
 }

@@ -61,6 +61,9 @@ run "private_entra_stage1_without_secret" {
 
   assert {
     condition = (
+      one(azurerm_key_vault.dev.network_acls).default_action == "Deny" &&
+      one(azurerm_key_vault.dev.network_acls).bypass == "None" &&
+      length(one(azurerm_key_vault.dev.network_acls).ip_rules) == 0 &&
       azurerm_key_vault.dev.rbac_authorization_enabled &&
       azurerm_key_vault.dev.purge_protection_enabled &&
       azurerm_key_vault.dev.soft_delete_retention_days == 7
@@ -99,6 +102,7 @@ run "stage2_wires_key_vault_secret_ref" {
   command = plan
 
   variables {
+    vault_app_subnets     = ["/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/example/providers/Microsoft.Network/virtualNetworks/dev/subnets/api"]
     tiingo_secret_enabled = true
   }
 
@@ -170,4 +174,20 @@ run "reject_floating_web_image_tag" {
   }
 
   expect_failures = [var.web_image]
+}
+
+run "reject_secret_without_app_network" {
+  command = plan
+  variables {
+    tiingo_secret_enabled = true
+  }
+  expect_failures = [azurerm_key_vault.dev]
+}
+
+run "reject_broad_vault_access" {
+  command = plan
+  variables {
+    vault_operator_ips = ["0.0.0.0/0"]
+  }
+  expect_failures = [var.vault_operator_ips]
 }

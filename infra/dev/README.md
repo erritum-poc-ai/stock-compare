@@ -6,6 +6,12 @@ Owner-only deployment in `australiaeast` (`rg-stock-compare-dev-aue`) designed f
 - **API:** internal ingress only, 0 to 1 replicas (preserves the in-memory request budget). When `tiingo_secret_enabled = true`, reads `TIINGO_API_TOKEN` from Key Vault via the user-assigned managed identity.
 - **Not managed here:** resource group, Entra pipeline identities and roles, the sign-in app registration, `Key Vault Secrets User` role assignment, secret values, and the budget.
 
+## Vault firewall rollout
+
+The firewall denies all traffic by default, including trusted service bypass. Before applying to an existing environment, verify that the app uses a dedicated VNet subnet with the Microsoft.KeyVault service endpoint. Set its ID in `vault_app_subnets` and confirm the managed identity can resolve a test reference through that path. This configuration does not provision the VNet. If the existing Container Apps environment lacks VNet integration, stop and plan a separate migration. Keep its destroy protection enabled.
+
+For provisioning, temporarily set `vault_operator_ips` to the operator’s public IPv4 /32 in HCP. Remove it after the write. Check that unauthorized networks are denied and the app can still refresh its secret. Keep RBAC in place.
+
 ## Staged rollout
 
 1. **Out-of-band prerequisites (platform owner, journaled first):**

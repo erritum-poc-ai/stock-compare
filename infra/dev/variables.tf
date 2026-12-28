@@ -92,3 +92,27 @@ variable "tiingo_secret_enabled" {
   default     = false
   nullable    = false
 }
+
+variable "vault_operator_ips" {
+  description = "Temporary operator public IPv4 addresses in /32 notation."
+  type        = set(string)
+  default     = []
+  nullable    = false
+
+  validation {
+    condition     = alltrue([for ip in var.vault_operator_ips : can(cidrnetmask(ip)) && endswith(ip, "/32")])
+    error_message = "Only individual operator IPv4 addresses with a /32 prefix are permitted."
+  }
+}
+
+variable "vault_app_subnets" {
+  description = "Approved app subnet IDs with Microsoft.KeyVault service endpoints."
+  type        = set(string)
+  default     = []
+  nullable    = false
+
+  validation {
+    condition     = alltrue([for id in var.vault_app_subnets : can(regex("(?i)^/subscriptions/${var.subscription_id}/resourceGroups/[^/]+/providers/Microsoft.Network/virtualNetworks/[^/]+/subnets/[^/]+$", id))])
+    error_message = "Supply full app subnet IDs in the workload subscription."
+  }
+}

@@ -4,10 +4,10 @@
 # Do not pass or bake TIINGO_API_TOKEN into the image; supply it at runtime via
 # Azure Key Vault / Managed Identity only after the live-data gate is approved.
 
-FROM node:26.14.0-bookworm-slim AS build
+FROM node:26.15.1-bookworm-slim AS build
 WORKDIR /app
 
-RUN npm install --global pnpm@12.29.0
+RUN npm install --global pnpm@12.31.0
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json ./
 COPY apps/api/package.json apps/api/package.json
@@ -20,7 +20,7 @@ COPY packages/core/src packages/core/src
 
 RUN pnpm build:api
 
-FROM node:26.14.0-bookworm-slim AS runtime
+FROM node:26.15.1-bookworm-slim AS runtime
 WORKDIR /app
 
 ENV NODE_ENV=production \
