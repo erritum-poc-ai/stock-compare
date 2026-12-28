@@ -889,3 +889,76 @@ diff --git a/android/src/main/java/expo/modules/adapters/react/ModuleRegistryAda
 +    }
  
      NativeModulesProxy modulesProxy = Objects.requireNonNull(getOrCreateNativeModulesProxy(reactContext, null));
+diff --git a/android/src/main/cpp/fabric/ExpoComponentDescriptorFactory.cpp b/android/src/main/cpp/fabric/ExpoComponentDescriptorFactory.cpp
+--- a/android/src/main/cpp/fabric/ExpoComponentDescriptorFactory.cpp
++++ b/android/src/main/cpp/fabric/ExpoComponentDescriptorFactory.cpp
+@@ -16,5 +16,5 @@
+   auto descriptor = std::make_unique<AndroidExpoViewComponentDescriptor>(
+     parameters,
+-    react::RawPropsParser(/*useRawPropsJsiValue=*/true)
++    react::RawPropsParser()
+   );
+ 
+diff --git a/android/src/main/cpp/installers/MainRuntimeInstaller.cpp b/android/src/main/cpp/installers/MainRuntimeInstaller.cpp
+--- a/android/src/main/cpp/installers/MainRuntimeInstaller.cpp
++++ b/android/src/main/cpp/installers/MainRuntimeInstaller.cpp
+@@ -9,6 +9,4 @@
+ 
+ #include "BridgelessJSCallInvoker.h"
+-#include <react/renderer/runtimescheduler/RuntimeSchedulerBinding.h>
+-#include <react/renderer/runtimescheduler/RuntimeSchedulerCallInvoker.h>
+ 
+ #endif
+@@ -57,15 +55,5 @@
+   jni::alias_ref<react::JRuntimeExecutor::javaobject> runtimeExecutor
+ ) noexcept {
+-  auto *runtime = reinterpret_cast<jsi::Runtime *>(jsRuntimePointer);
+-
+-  std::shared_ptr<react::CallInvoker> callInvoker;
+-  std::shared_ptr<react::RuntimeScheduler> runtimeScheduler;
+-
+-  if (auto binding = react::RuntimeSchedulerBinding::getBinding(*runtime)) {
+-    runtimeScheduler = binding->getRuntimeScheduler();
+-    callInvoker = std::make_shared<react::RuntimeSchedulerCallInvoker>(runtimeScheduler);
+-  } else {
+-    callInvoker = std::make_shared<BridgelessJSCallInvoker>(runtimeExecutor->cthis()->get());
+-  }
++  auto callInvoker = std::make_shared<BridgelessJSCallInvoker>(runtimeExecutor->cthis()->get());
+ 
+   auto jsiContext = createJSIContext(
+diff --git a/android/src/main/java/expo/modules/kotlin/jni/MainRuntimeInstaller.kt b/android/src/main/java/expo/modules/kotlin/jni/MainRuntimeInstaller.kt
+--- a/android/src/main/java/expo/modules/kotlin/jni/MainRuntimeInstaller.kt
++++ b/android/src/main/java/expo/modules/kotlin/jni/MainRuntimeInstaller.kt
+@@ -32,10 +32,13 @@
+   ): JSIContext {
+     val reactContext = runtimeContext.reactContext
+-    return install(
+-      runtimeContext.weak(),
+-      jsRuntimePointer,
+-      runtimeContext.deallocator,
+-      runtimeExecutor
+-    ).also {
++    // Use the React instance's buffered invoker. Keep the executor fallback for
++    // contexts that are still attaching the instance during startup.
++    val invoker = reactContext?.getJSCallInvokerHolder() as? CallInvokerHolderImpl
++    val context = if (invoker != null) {
++      install(jsRuntimePointer, invoker)
++    } else {
++      install(runtimeContext.weak(), jsRuntimePointer, runtimeContext.deallocator, runtimeExecutor)
++    }
++    return context.also {
+       if (reactContext != null) {
+         it.setJSHeapAccessExecutor(MainJSHeapAccessExecutor(reactContext))
+diff --git a/common/cpp/EventEmitter.cpp b/common/cpp/EventEmitter.cpp
+--- a/common/cpp/EventEmitter.cpp
++++ b/common/cpp/EventEmitter.cpp
+@@ -3,5 +3,9 @@
+ #include "LazyObject.h"
+ 
++#if __has_include(<jserrorhandler/ErrorUtils.h>)
++#include <jserrorhandler/ErrorUtils.h>
++#else
+ #include <cxxreact/ErrorUtils.h>
++#endif
+ 
+ namespace expo::EventEmitter {

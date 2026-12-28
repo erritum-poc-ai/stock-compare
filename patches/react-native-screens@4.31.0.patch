@@ -440,15 +440,16 @@ diff --git a/android/src/main/java/com/swmansion/rnscreens/ScreenWindowTraits.kt
 diff --git a/android/src/main/java/com/swmansion/rnscreens/safearea/SafeAreaView.kt b/android/src/main/java/com/swmansion/rnscreens/safearea/SafeAreaView.kt
 --- a/android/src/main/java/com/swmansion/rnscreens/safearea/SafeAreaView.kt
 +++ b/android/src/main/java/com/swmansion/rnscreens/safearea/SafeAreaView.kt
-@@ -106,6 +106,5 @@
+@@ -106,7 +106,5 @@
          }
  
 -        var shouldConsumeDisplayCutout = false
 -        var consumedInsets =
-+        return
-             WindowInsetsCompat
+-            WindowInsetsCompat
++        return WindowInsetsCompat
                  .Builder(insets)
-@@ -125,5 +124,9 @@
+                 .apply {
+@@ -125,5 +123,9 @@
                                  ),
                              )
 -                        shouldConsumeDisplayCutout = consumedDisplayCutoutInsets == Insets.NONE
@@ -459,7 +460,7 @@ diff --git a/android/src/main/java/com/swmansion/rnscreens/safearea/SafeAreaView
 +                        }
  
                          setInsets(
-@@ -137,12 +140,4 @@
+@@ -137,12 +139,4 @@
                      }
                  }.build()
 -
