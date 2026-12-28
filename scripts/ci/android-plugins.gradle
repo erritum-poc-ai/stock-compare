@@ -1,7 +1,7 @@
 // Gradle 9.9 embeds Kotlin 2.4 metadata, which the Kotlin 2.2 compilers in
 // React Native 0.88 and Expo SDK 58 cannot read. Scope the upgrade to their builds.
 gradle.beforeSettings { settings ->
-    def compiler = '2.3.21'
+    def compiler = settings.providers.gradleProperty('android.kotlinVersion').get()
     if (settings.settingsDir.name == 'gradle-plugin') {
         // React Native resolves the same alias in the root and each subproject.
         settings.dependencyResolutionManagement.versionCatalogs.maybeCreate('libs').version('kotlin', compiler)

@@ -205,6 +205,7 @@ jobs:
     timeout-minutes: 45
     env:
       CI_GRADLE_VERSION: '9.9.4'
+      CI_KOTLIN_VERSION: '2.3.21'
       CCACHE_MAXSIZE: 2G
       # react-native-worklets builds with precompiled headers; without this sloppiness ccache
       # refuses those calls ("could not use precompiled header", 740 of 1,328 calls in CI).
@@ -252,7 +253,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.ccache
-          key: ccache-android-v2-${{ runner.os }}-${{ runner.arch }}-jdk17-${{ steps.android-project.outputs.fingerprint }}
+          key: ccache-android-v2-${{ runner.os }}-${{ runner.arch }}-jdk17-${{ steps.android-project.outputs.fingerprint }}-${{ env.CI_GRADLE_VERSION }}-${{ env.CI_KOTLIN_VERSION }}
           restore-keys: |
             ccache-android-v2-
             ccache-android-v1-
@@ -270,7 +271,7 @@ jobs:
           path: |
             ${{ env.GRADLE_USER_HOME }}/caches
             ${{ env.GRADLE_USER_HOME }}/wrapper
-          key: gradle-tasks-v1-${{ steps.compiler.outputs.cache-primary-key }}-${{ env.CI_GRADLE_VERSION }}
+          key: gradle-tasks-v1-${{ steps.compiler.outputs.cache-primary-key }}
           restore-keys: |
             gradle-tasks-v1-ccache-android-v2-
             setup-java-Linux-x64-gradle-
@@ -284,7 +285,10 @@ jobs:
           else
             abi_flag=
           fi
+          # The generated 512 MiB metaspace limit was exhausted during release builds.
           gradle --no-daemon --build-cache --parallel \
+            -Dorg.gradle.jvmargs="-Xmx2g -XX:MaxMetaspaceSize=1g" \
+            -Pandroid.kotlinVersion="$CI_KOTLIN_VERSION" \
             --init-script "$GITHUB_WORKSPACE/scripts/ci/android-plugins.gradle" \
             :app:assembleRelease $abi_flag
           ccache --show-stats --verbose
