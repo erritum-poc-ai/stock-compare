@@ -190,6 +190,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # Compare native job durations from started_at to completed_at, excluding runner queues.
   # Native jobs skip only when successful classification reports that the platform is unaffected.
   # Pull requests use docs/tooling and Expo fingerprint checks (D28); pushes to main skip only
   # allowlisted web deployment or docs changes (D37). Other events and failures build as before.
