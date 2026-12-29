@@ -11,6 +11,9 @@ DEST = (f"/subscriptions/{SUB}/resourceGroups/rg-lz-pilot-management-aue/provide
 
 class DeliveryReview(unittest.TestCase):
     def setUp(self):
+        output = patch("builtins.print")
+        self.report = output.start()
+        self.addCleanup(output.stop)
         self.rows = [[s, 3, "2026-12-29T18:24:01Z"] for s in STREAMS]
         self.sources = [{"resourceId": DEST}]
         self.response = {
@@ -28,7 +31,13 @@ class DeliveryReview(unittest.TestCase):
         body = json.loads(args[-1])
         self.assertEqual(body["timespan"], "PT24H")
         self.assertIn("project Stream, Records, LatestUTC", body["query"])
-        return self.response
+        name = body["query"].strip().splitlines()[0]
+        self.assertIn(name, STREAMS)
+        self.assertNotIn("union", body["query"])
+        import copy
+        result = copy.deepcopy(self.response)
+        result["tables"][0]["rows"] = [r for r in self.rows if r[0] == name or r[0] not in STREAMS]
+        return result
 
     def test_complete(self):
         exact, counts = delivery(SUB, self.query)
@@ -59,3 +68,19 @@ class DeliveryReview(unittest.TestCase):
             self.rows[0] = row
             with self.assertRaises(ValueError):
                 delivery(SUB, self.query)
+
+    def test_checks_system_even_when_console_query_fails(self):
+        seen = []
+
+        def partial(*args):
+            name = json.loads(args[-1])["query"].strip().splitlines()[0]
+            seen.append(name)
+            if name == STREAMS[0]:
+                return {"error": {"code": "PartialError"}}
+            return self.query(*args)
+
+        with self.assertRaises(ValueError):
+            delivery(SUB, partial)
+        self.assertEqual(seen, list(STREAMS))
+        self.assertIn("Incomplete Azure Logs response", str(self.report.call_args_list))
+        self.assertIn("ContainerAppSystemLogs: records=3", str(self.report.call_args_list))
