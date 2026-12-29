@@ -68,6 +68,15 @@ gradle.projectsEvaluated {
     if (gradle.parent == null) {
         verify('App AGP', selected('com.android.tools.build', 'gradle'),
             env.environmentVariable('CI_AGP_VERSION').get())
+
+        // Expo reopens absolute paths from AGP's merger report. Identical manifest
+        // contents can live under different pnpm hashes after a dependency update.
+        def manifestRoots = root.allprojects.collect { it.projectDir.absolutePath }.sort()
+        root.project(':app').tasks.named('processReleaseMainManifest') {
+            inputs.property('expoManifestProjectRoots', manifestRoots)
+            inputs.property('expoManifestGradleHome', gradle.gradleUserHomeDir.absolutePath)
+        }
+
         def owners = gradle.includedBuilds.collect { ownerOf(it.projectDir) }
         expected.each { name -> verify("Included builds for $name", owners.count(name), 1) }
     } else {
