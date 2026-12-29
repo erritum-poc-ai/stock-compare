@@ -106,6 +106,7 @@ describe('changesBuildTooling', () => {
     '.github/workflows/ci.yml',
     'scripts/ci/native-build-scope.ts',
     'scripts/package.json',
+    'package.json',
     'patches/react-native-svg@15.16.0.patch',
     'apps/client/hermes-globals.def',
     '.nvmrc',
