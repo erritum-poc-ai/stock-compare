@@ -43,4 +43,28 @@ if __name__ == "__main__":
         print(name, "PASS" if passed else "FAIL")
     if not all(results.values()):
         sys.exit("Workload log destination not verified. Hold migration.")
-    print("Diagnostic configuration verified. Ingestion requires separate verification.")
+    if mode != "azure-monitor":
+        sys.exit("Environment is not routing to Azure Monitor.")
+    if os.environ.get("VERIFY_INGESTION") != "true":
+        print("Diagnostic configuration verified. Ingestion was not requested.")
+        sys.exit(0)
+    from review_ingestion import delivery, STREAMS
+
+    try:
+        exact, counts = delivery(os.environ["AZURE_SUBSCRIPTION_ID"])
+    except (OSError, TypeError, KeyError, AttributeError, subprocess.SubprocessError):
+        sys.exit("Ingestion check incomplete. Check Azure Logs access and schema.")
+    except ValueError as exc:
+        # Only emit known diagnostic categories, never arbitrary response data.
+        if str(exc) in {"Resource-context log query denied", "Log tables unavailable or inaccessible",
+                        "Azure Logs request failed", "Incomplete Azure Logs response"}:
+            sys.exit(str(exc))
+        sys.exit("Invalid ingestion evidence.")
+    for stream in STREAMS:
+        count, latest = counts.get(stream, (0, "none"))
+        print(f"{stream}: records={count} latestUTC={latest}")
+    if not exact:
+        sys.exit("Could not attribute the query to the workload workspace alone.")
+    if len(counts) != len(STREAMS):
+        sys.exit("Both streams need recent events to confirm ingestion.")
+    print("Post-migration ingestion verified for both streams.")

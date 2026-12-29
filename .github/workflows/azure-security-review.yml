@@ -2,6 +2,11 @@ name: Azure security review
 
 on:
   workflow_dispatch:
+    inputs:
+      verify_ingestion:
+        description: Require recent console and system log delivery (counts and timestamps only)
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -46,4 +51,6 @@ jobs:
         run: python3 -B infra/dev/review_apps.py
       - name: Verify Stock Compare environment log routing
         if: "!cancelled() && steps.login.outcome == 'success'"
+        env:
+          VERIFY_INGESTION: ${{ inputs.verify_ingestion }}
         run: python3 -B infra/dev/review_monitor.py

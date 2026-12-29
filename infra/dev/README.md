@@ -68,7 +68,7 @@ Use a GitHub OIDC federated credential for this repository's main branch and Rea
 
 After merge, select Actions → Azure security review → Run workflow on main. Check both review steps. A login failure can indicate a mismatch between the federated credential subject and GitHub's actual OIDC subject. Never print tokens for troubleshooting.
 
-The job reads management metadata and reports counts and check outcomes. A pass leaves the accepted public vault exposure and manual IAM review above open. Check Entra enterprise application assignment requirements and assigned users separately. Resource group Reader cannot establish those directory settings. The job consumes GitHub Actions minutes.
+By default the job reads management metadata and reports counts and check outcomes. A pass leaves the accepted public vault exposure and manual IAM review above open. Check Entra enterprise application assignment requirements and assigned users separately. Resource group Reader cannot establish those directory settings. The job consumes GitHub Actions minutes.
 
 ## Platform-managed logging
 
@@ -78,3 +78,11 @@ application Terraform identity access to workspace keys. Remove the obsolete
 `log_analytics_workspace_id` HCP variable during migration. Coordinate the
 in-place environment change with the platform operator, verify both log
 categories at the destination and stop if a plan would replace the environment.
+
+For post-migration evidence, run **Azure security review** on main with
+**Require recent console and system log delivery** enabled. The additional
+resource-context Azure Monitor query requests only counts and latest event
+times, scoped to the environment after cutover and within the past 24 hours.
+It requires an unambiguous workload workspace and both log streams. Quiet
+periods, missing tables and restricted access can leave delivery unverified.
+No workspace keys or additional roles are required by the workflow itself.
