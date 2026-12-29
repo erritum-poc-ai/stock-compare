@@ -4,7 +4,7 @@
 
 ## Problem, goals, and non-goals
 
-Build one app for web and native without sending vendor keys or replicating financial calculations across platforms. Separate the product model from HTTP, vendor formats and charts. Don't introduce task orchestrators, managed databases, separate ingest services, accounts, or an SEO-specific site before they are needed.
+Build the web app without sending vendor keys or replicating financial calculations across platforms. Separate the product model from HTTP, vendor formats and charts. Don't introduce task orchestrators, managed databases, separate ingest services, accounts, or an SEO-specific site before they are needed.
 
 ## Requirements
 
@@ -34,14 +34,14 @@ flowchart TB
 | Hono + shared JSON/Zod + Node SQLite | Simple client and single-process deployment, transactional storage, no database service | One writable volume/instance; coordinate writes | Adopt for MVP; measure before scaling |
 | tRPC/ORM/managed Postgres | Broader remote query tooling and multi-instance writes | Extra protocol and infrastructure for a few read endpoints | Defer |
 | Client-side adapters/calculation only | Local compute | Key leak, inconsistent limits and storage, rights risk | Reject |
-| Expo and private native projects generated on demand | One tree and managed native defaults | Xcode/Android setup still necessary; generated SDK must be verified | Adopt ([ADR 0001](../adr/0001-framework.md)) |
+| Expo Router and React Native Web | Preserve the shared UI and routing | Web exports need browser validation | Adopt ([ADR 0009](../adr/0009-web-only.md)) |
 
 ## Runtime flow
 
 1. Parse server environment using Zod before listening. Enable live Tiingo only for the owner's personal use after confirming the plan. The profile requires `TIINGO_API_TOKEN` and a validated account-policy record. Persist raw or derived data only when the policy explicitly permits it; only then require a restricted data directory. A transient profile must not write market data or derived results to disk, logs, backups or client caches. No `EXPO_PUBLIC_` credentials, implicit provider switching, or checkout copies of policy files. The dev profile runs only on loopback (or deliberate private device test transport); no external source calls.
 2. Search and observations in the API use validated records. Refresh logic sits in the same codebase/process; a host scheduler may invoke it later. Deduplicate refreshes for the same dataset and publish persistent snapshots transactionally only when retention is permitted. In transient mode, fetch on demand and keep no last-good snapshot after the operation. The API runs calculations, not the client.
 3. The app validates HTTP and deep-link inputs before changing the view. The chart spec carries ordered points with reasons for gaps and chart segments, title, axis basis, base and end dates, labels and provenance references. Prototype `react-native-svg` behind a renderer interface; use `.web.tsx`/`.native.tsx` when semantics or export differ. Do not require chart support for reading the text and table. Verify chart lib, performance and accessible names before committing to a renderer.
-4. Use Expo Metro workspace resolution and direct workspace imports. Static web hosting needs a `/compare` route fallback, TLS, and a same-origin proxy to the API or a strict CORS allowlist for a dedicated origin. Android/iOS use the same JSON API over HTTPS.
+4. Use Expo Metro workspace resolution and direct workspace imports. Static web hosting needs a `/compare` route fallback, TLS, and a same-origin proxy to the API or a strict CORS allowlist for a dedicated origin.
 
 ## Security, privacy, and reliability
 
@@ -49,4 +49,4 @@ Validate config, provider JSON/CSV, DB row shapes, HTTP requests and responses, 
 
 ## Implementation and verification
 
-This scaffold contains the route shell and loopback `GET /healthz`, no provider, catalogue, chart library, database, or data-dependent API. The real health route confirms process liveness only. Node 26, pnpm 12, SDK 58, and TypeScript 7 are pinned; Oxlint with oxlint-tsgolint provides the type-aware lint rules on the same TypeScript 7 engine (D23). [Testing and operations](./05-testing-ops.md) distinguishes dependency, bundle, native build and runtime coverage. Risks: native toolchains, data-rights configuration, future SQLite write scale, and web accessibility/SEO. See [decision log](./open-questions.md) for advancement criteria.
+This scaffold contains the route shell and loopback `GET /healthz`, no provider, catalogue, chart library, database, or data-dependent API. The real health route confirms process liveness only. Node 26, pnpm 12, SDK 58, and TypeScript 7 are pinned; Oxlint with oxlint-tsgolint provides the type-aware lint rules on the same TypeScript 7 engine (D23). [Testing and operations](./05-testing-ops.md) distinguishes dependency, bundle and runtime coverage. Risks: data-rights configuration, future SQLite write scale, and web accessibility/SEO. See [decision log](./open-questions.md) for advancement criteria.

@@ -1,7 +1,5 @@
 # ADR 0006: Skip native builds on web-only changes to `main`
 
-> Historical record. Android and iOS builds have been retired.
-
 **Status:** Proposed
 
 **Date:** 2026-12-25
