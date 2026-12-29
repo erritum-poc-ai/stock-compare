@@ -85,3 +85,19 @@ diff --git a/ios/EXConstantsObjC/include/EXConstants/EXConstantsService.h b/ios/
 +++ b/ios/EXConstantsObjC/include/EXConstants/EXConstantsService.h
 @@ -18 +17,0 @@
 -+ (NSNumber *)deviceYear;
+diff --git a/ios/EXConstants/ConstantsModule.swift b/ios/EXConstants/ConstantsModule.swift
+--- a/ios/EXConstants/ConstantsModule.swift
++++ b/ios/EXConstants/ConstantsModule.swift
+@@ -13,3 +13,9 @@
+-    Constants {
+-      return constants
+-    }
++    Constant("sessionId") { constants["sessionId"] as? String }
++    Constant("executionEnvironment") { constants["executionEnvironment"] as? String }
++    Constant("statusBarHeight") { constants["statusBarHeight"] as? Double }
++    Constant("deviceName") { constants["deviceName"] as? String }
++    Constant("systemFonts") { constants["systemFonts"] as? [String] }
++    Constant("debugMode") { constants["debugMode"] as? Bool }
++    Constant("isHeadless") { constants["isHeadless"] as? Bool }
++    Constant("manifest") { constants["manifest"] as? [String: Any] }
++    Constant("platform") { constants["platform"] as? [String: Any] }

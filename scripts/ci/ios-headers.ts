@@ -279,3 +279,24 @@ for (const config of configs) {
     ]);
   }
 }
+
+// Several generated C++ sources emit no platform symbols, and Objective-C
+// categories provide runtime methods without defining a class. Prelink each
+// library's objects together so these methods travel with their owning pod.
+// Keep every source file and the final application's normal linker checks.
+for (const pod of [
+  'ReactCodegen',
+  'ExpoLogBox',
+  'react-native-safe-area-context',
+  'RNScreens',
+  'RNReanimated',
+]) {
+  const config = join('Target Support Files', pod, pod + '.release.xcconfig');
+  const settings = readFileSync(config, 'utf8');
+  writeFileSync(config, settings + '\nGENERATE_MASTER_OBJECT_FILE[sdk=iphonesimulator*] = YES\n');
+}
+
+// Let Xcode run its shortcut metadata processor with the system framework
+// available. The app has no dependency on App Intents at launch.
+const releaseConfig = configs[1];
+edit(releaseConfig, [[/^OTHER_LDFLAGS = .+$/m, '$& -weak_framework AppIntents']]);
