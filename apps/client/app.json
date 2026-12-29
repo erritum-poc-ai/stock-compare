@@ -3,15 +3,8 @@
     "name": "Stock Compare",
     "slug": "stock-compare",
     "version": "0.1.0",
-    "scheme": "stockcompare",
-    "platforms": ["ios", "android", "web"],
-    "plugins": ["expo-router", "./plugins/with-android-defaults.ts"],
-    "ios": {
-      "bundleIdentifier": "dev.stockcompare.app"
-    },
-    "android": {
-      "package": "dev.stockcompare.app"
-    },
+    "platforms": ["web"],
+    "plugins": ["expo-router"],
     "web": {
       "bundler": "metro",
       "output": "single"

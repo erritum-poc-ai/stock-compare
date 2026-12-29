@@ -39,7 +39,6 @@ Run in the in-app Chromium browser against the `stress:web` fixture:
 - The resulting address restored the comparison. A link for 10 listings, `Max`, `Common overlap` and AUD restored all 10 chips and rendered "Converted to AUD · Common window 4 Jan 1999 to 14 Dec 2026". The window starts with the first ECB fix because the synthetic prices start in 1990.
 - At a Pixel 7 viewport (412 px), the page had no horizontal overflow and the chart rendered all 10 lines.
 
-Android and iOS were not run for this issue; the client code path is shared, and native builds are covered by CI.
 
 ## Baseline (2026-12-15)
 

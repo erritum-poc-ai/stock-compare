@@ -13,7 +13,6 @@ import {
   type ListingSearchResponse,
   listingSearchResponseSchema,
 } from '@stock-compare/core/listings-api';
-import { Platform } from 'react-native';
 
 /** The part of a Zod schema this module uses; keeps zod a core-only dependency. */
 interface Schema<T> {
@@ -23,16 +22,13 @@ interface Schema<T> {
 /**
  * API origin. `EXPO_PUBLIC_API_URL` overrides it (it is a public address, not a
  * credential); `same-origin` uses relative URLs for the hosted web app, which
- * proxies the API. The Android emulator reaches the host's loopback at 10.0.2.2.
+ * proxies the API.
  */
 // Expo inlines only literal `process.env.EXPO_PUBLIC_*` property accesses.
 declare const process: { env: { EXPO_PUBLIC_API_URL?: string } };
 const configuredUrl = process.env.EXPO_PUBLIC_API_URL;
 export const apiBaseUrl =
-  configuredUrl === 'same-origin'
-    ? ''
-    : (configuredUrl ??
-      (Platform.OS === 'android' ? 'http://10.0.2.2:3000' : 'http://127.0.0.1:3000'));
+  configuredUrl === 'same-origin' ? '' : (configuredUrl ?? 'http://127.0.0.1:3000');
 
 export type ApiResult<T> =
   | { ok: true; data: T }

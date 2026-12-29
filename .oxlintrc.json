@@ -14,9 +14,7 @@
     "**/coverage/**",
     "**/.expo/**",
     "**/expo-env.d.ts",
-    "**/.local/**",
-    "apps/client/android/**",
-    "apps/client/ios/**"
+    "**/.local/**"
   ],
   "rules": {
     "no-array-constructor": "error",

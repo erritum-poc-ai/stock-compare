@@ -1,7 +1,7 @@
 import type { ChartPoint, ComparisonResponse } from '@stock-compare/core/comparison-api';
 import type { CivilDate } from '@stock-compare/core/dates';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, G, Line, Path, Text as SvgText } from 'react-native-svg';
 import {
   createScales,
@@ -158,37 +158,34 @@ export function Chart({
         .join(', ')}`
     : undefined;
 
-  const webPointerProps =
-    Platform.OS === 'web'
-      ? {
-          tabIndex: 0,
-          onPointerMove: (e: { nativeEvent: { locationX?: number; offsetX?: number } }) => {
-            const lx = e.nativeEvent.locationX ?? e.nativeEvent.offsetX;
-            if (typeof lx === 'number') selectAtX(lx);
-          },
-          onPointerDown: (e: { nativeEvent: { locationX?: number; offsetX?: number } }) => {
-            const lx = e.nativeEvent.locationX ?? e.nativeEvent.offsetX;
-            if (typeof lx === 'number') selectAtX(lx);
-          },
-          onKeyDown: (e: { key: string; preventDefault: () => void }) => {
-            if (e.key === 'ArrowLeft') {
-              e.preventDefault();
-              stepSelection(-1);
-            } else if (e.key === 'ArrowRight') {
-              e.preventDefault();
-              stepSelection(1);
-            } else if (e.key === 'Home') {
-              e.preventDefault();
-              setSelectedIndex(lookup.dates.length > 0 ? 0 : null);
-            } else if (e.key === 'End') {
-              e.preventDefault();
-              setSelectedIndex(lookup.dates.length > 0 ? lookup.dates.length - 1 : null);
-            } else if (e.key === 'Escape') {
-              setSelectedIndex(null);
-            }
-          },
-        }
-      : {};
+  const webPointerProps = {
+    tabIndex: 0,
+    onPointerMove: (e: { nativeEvent: { locationX?: number; offsetX?: number } }) => {
+      const lx = e.nativeEvent.locationX ?? e.nativeEvent.offsetX;
+      if (typeof lx === 'number') selectAtX(lx);
+    },
+    onPointerDown: (e: { nativeEvent: { locationX?: number; offsetX?: number } }) => {
+      const lx = e.nativeEvent.locationX ?? e.nativeEvent.offsetX;
+      if (typeof lx === 'number') selectAtX(lx);
+    },
+    onKeyDown: (e: { key: string; preventDefault: () => void }) => {
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stepSelection(-1);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stepSelection(1);
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        setSelectedIndex(lookup.dates.length > 0 ? 0 : null);
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        setSelectedIndex(lookup.dates.length > 0 ? lookup.dates.length - 1 : null);
+      } else if (e.key === 'Escape') {
+        setSelectedIndex(null);
+      }
+    },
+  };
 
   return (
     <View style={styles.container}>

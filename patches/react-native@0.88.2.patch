@@ -1,6 +1,0 @@
-diff --git a/scripts/react-native-xcode.sh b/scripts/react-native-xcode.sh
---- a/scripts/react-native-xcode.sh
-+++ b/scripts/react-native-xcode.sh
-@@ -208 +208 @@
--  "$HERMES_CLI_PATH" -emit-binary -max-diagnostic-width=80 $EXTRA_COMPILER_ARGS -out "$DEST/$BUNDLE_NAME.jsbundle" "$BUNDLE_FILE"
-+  "$HERMES_CLI_PATH" -emit-binary -include-globals="$PROJECT_ROOT/hermes-globals.def" -max-diagnostic-width=80 $EXTRA_COMPILER_ARGS -out "$DEST/$BUNDLE_NAME.jsbundle" "$BUNDLE_FILE"

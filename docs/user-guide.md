@@ -27,13 +27,6 @@ TIINGO_API_TOKEN_FILE="$HOME/.config/tiingo/token.txt" pnpm dev:api
 
 Leave that terminal running. In a second terminal, run `pnpm web` and open `http://localhost:8081`. The API listens on `http://127.0.0.1:3000` by default. Opening `/healthz` checks whether it is running; `/v1/status` shows whether a price provider is configured and the remaining request budget. A configured provider does not guarantee provider availability. **Without a token, you can search, but not compare.**
 
-### Android and iOS
-
-- **Android emulator:** Install the Android SDK and JDK 17, start an Android Studio emulator, then run `pnpm android`. The default client URL uses `http://10.0.2.2:3000` to reach the API on the host.
-- **iOS Simulator:** On a Mac with Xcode and a simulator runtime, run `pnpm ios`. Keep the API running on the same Mac.
-- **Physical Android device:** The emulator address does not work on a phone. For local testing on a trusted network, start the API with `HOST=0.0.0.0`, then set `EXPO_PUBLIC_API_URL` to `http://<computer-LAN-IP>:3000` in the client terminal before starting or rebuilding. The device must be able to reach that address and port. Do not expose the unauthenticated development API to the public internet.
-- **CI test builds:** In GitHub Actions, open a successful **CI** run on `main` and look under **Artifacts**. Download `stock-compare-development-apk-<sha>` for a development-signed Android APK or `stock-compare-ios-simulator-<sha>` for a Mac simulator build. They expire after 14 days and still need a reachable API. The simulator app does not run on an iPhone. These are not store releases. `pnpm build` bundles the API and exports client JavaScript; it does not produce an APK or an iOS app.
-
 ## 2. Run a comparison
 
 1. Under **Listings**, search for a ticker or company name. Try `AAPL`, `TSLA`, or `NVDA`. Check the exchange and instrument type and choose **Add**. You can add up to 10 distinct listings. Select the **×** on a chip to remove it. No match means the listing may not be in the current catalogue.

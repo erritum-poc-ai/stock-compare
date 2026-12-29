@@ -9,8 +9,6 @@
   "scripts": {
     "dev": "pnpm --filter @stock-compare/client start",
     "web": "pnpm --filter @stock-compare/client web",
-    "android": "pnpm --filter @stock-compare/client android",
-    "ios": "pnpm --filter @stock-compare/client ios",
     "dev:api": "pnpm --filter @stock-compare/api dev",
     "build": "pnpm build:api && pnpm --filter @stock-compare/client build",
     "build:api": "pnpm --filter @stock-compare/api build",

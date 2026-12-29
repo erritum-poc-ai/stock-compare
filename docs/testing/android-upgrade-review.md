@@ -1,5 +1,7 @@
 # What took 26 commits in the Gradle 9.9.4 upgrade?
 
+> Historical record. Android and iOS builds have been retired.
+
 [PR #96](https://github.com/erritum-poc-ai/stock-compare/pull/96/commits) combined a Gradle upgrade, an AGP migration, a warning cleanup across native packages, and new runtime tests. Of 25 CI runs on the branch, 12 Android jobs failed, 11 passed and two were cancelled. A cancelled workflow can still contain a completed Android job. The first passing Android job was already at commit 7. The remaining work included changing the release criteria and exercising previously untested paths.
 
 | Commits in order | Evidence and cause | Earliest useful check |

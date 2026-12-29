@@ -1,11 +1,6 @@
 name: Rerun CI jobs no runner picked up
 
-# GitHub-hosted macOS arm64 runners (`macos-26`) sometimes run out of capacity. GitHub then cancels
-# the job before it starts ("The job was not acquired by Runner of type hosted even after multiple
-# attempts"), which fails the required iOS check although nothing was built. This workflow reruns
-# such a CI run's failed and cancelled jobs, up to twice per run (D35). Jobs that started, and runs
-# cancelled because a newer push superseded them, are left alone.
-#
+# Retry unassigned CI jobs only. Never retry test failures or superseded runs.
 # It runs from the default branch on `workflow_run`, never checks out or executes repository or
 # pull-request code, and only calls the Actions API.
 on:

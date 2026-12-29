@@ -1,6 +1,6 @@
 # Stock Compare
 
-Compare historical performance, total return and risk for U.S. exchange-listed common stocks and American Depositary Receipts (ADRs) on iOS, Android and web. Comparisons use USD by default and can be converted to a selected base currency.
+Compare historical performance, total return and risk for U.S. exchange-listed common stocks and American Depositary Receipts (ADRs) on the web. Comparisons use USD by default and can be converted to a selected base currency.
 
 **Status:** personal-use MVP. Search works without a market-data token; live comparisons need a configured Tiingo account. This app is for analysis only. It gives no investment advice and does not trade.
 
@@ -10,7 +10,7 @@ Compare historical performance, total return and risk for U.S. exchange-listed c
 
 | Path | Contents |
 |---|---|
-| `apps/client` | Expo SDK 58 + Expo Router app (iOS, Android, web) |
+| `apps/client` | Expo SDK 58 + Expo Router web app |
 | `apps/api` | Node 26 + Hono API for status, listing search, and comparisons |
 | `packages/core` | Shared Zod contracts and financial calculations |
 | `docs/design` | Design docs and the decision log |
@@ -24,7 +24,7 @@ pnpm dev:api  # keep running in the first terminal
 pnpm web      # run in a second terminal
 ```
 
-See the [user guide](./docs/user-guide.md) for Tiingo setup, mobile testing, and troubleshooting. See [CONTRIBUTING.md](./CONTRIBUTING.md) for checks and native builds and [the master design](./docs/design/00-design-doc.md) for scope.
+See the [user guide](./docs/user-guide.md) for Tiingo setup and troubleshooting. See [CONTRIBUTING.md](./CONTRIBUTING.md) for checks and web builds and [the master design](./docs/design/00-design-doc.md) for scope.
 
 ## Azure dev
 
