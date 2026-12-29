@@ -49,11 +49,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-          cache: pnpm
-          # Parallel jobs must not reserve the same pnpm cache on a lockfile change.
-          cache-dependency-path: |
-            pnpm-lock.yaml
-            scripts/ci/native-build-scope.ts
+          package-manager-cache: false
       - name: Decide whether native builds are needed
         id: classify
         env:
@@ -133,11 +129,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
+          # Only Verify writes the shared Linux store on a cold lockfile.
           cache: pnpm
-          # Parallel jobs must not reserve the same pnpm cache on a lockfile change.
-          cache-dependency-path: |
-            pnpm-lock.yaml
-            package.json
       - name: Install locked dependencies
         id: install
         run: pnpm install --frozen-lockfile
@@ -245,22 +238,18 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-          cache: pnpm
+          package-manager-cache: false
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '17'
-      - name: Install ccache
+      - name: Install ccache and locked dependencies in parallel
         run: |
-          if ! command -v ccache > /dev/null; then
-            sudo apt-get update --quiet
-            sudo apt-get install --yes --no-install-recommends ccache
-          fi
+          bash scripts/ci/android-setup.sh
           echo "GRADLE_USER_HOME=$HOME/.gradle" >> "$GITHUB_ENV"
           echo "CCACHE_DIR=$HOME/.ccache" >> "$GITHUB_ENV"
           # Per-compile command lines and results, uploaded so cache misses can be diagnosed.
           echo "CCACHE_LOGFILE=$RUNNER_TEMP/ccache-android.log" >> "$GITHUB_ENV"
-      - run: pnpm install --frozen-lockfile
       - name: Check installed Android patches and container inputs
         run: node scripts/ci/android-patches.ts
       - name: Generate Android project
@@ -355,6 +344,8 @@ jobs:
           }
           PROBE
       - name: Compile Android release variant with development signing
+        id: android-build
+        shell: bash
         working-directory: apps/client/android
         run: |
           ccache --zero-stats
@@ -373,6 +364,12 @@ jobs:
             --init-script "$GITHUB_WORKSPACE/scripts/ci/android-plugins.gradle" \
             :app:assembleRelease $abi_flag
           ccache --show-stats --verbose
+          # A fingerprint change can restore a fully reusable fallback archive.
+          # Keep the normal save policy if the counter is unavailable.
+          if ccache --print-stats | grep -Ex 'local_storage_write[[:space:]]+0'; then
+            echo "unchanged=true" >> "$GITHUB_OUTPUT"
+            echo "No compiler cache writes. Skipping compiler cache upload."
+          fi
       - name: Verify Expo configuration and Android manifest
         working-directory: apps/client/android
         run: |
@@ -477,7 +474,9 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
       - name: Save compiler cache from the default branch
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.compiler.outputs.cache-hit != 'true'
+        if: >-
+          github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+          steps.compiler.outputs.cache-hit != 'true' && steps.android-build.outputs.unchanged != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.ccache
@@ -548,6 +547,35 @@ jobs:
           echo "CocoaPods finished after ${SECONDS}s"
           wait "$brew_pid"
           exit "$pod_status"
+      - name: Prepare Release simulator module headers
+        working-directory: apps/client/ios/Pods
+        run: node ../../../../scripts/ci/ios-headers.ts
+      # Expo builds this Swift framework in a separate Xcode invocation outside ccache.
+      # Resolve the installed package rather than depending on pnpm's store layout.
+      - name: Locate Expo's simulator framework
+        id: jsi
+        working-directory: apps/client
+        run: |
+          if ! root=$(node -e '
+            const core = require.resolve("expo-modules-core/package.json", { paths: [require.resolve("expo/package.json")] });
+            console.log(require("node:path").dirname(require.resolve("expo-modules-jsi/package.json", { paths: [core] })));
+          '); then
+            echo "::warning::Expo JSI package unavailable. Skipping framework cache."
+            exit 0
+          fi
+          slice="$root/apple/Products/ExpoModulesJSI.xcframework/ios-arm64_x86_64-simulator"
+          if [ -f "$slice/.build-hash" ]; then
+            echo "slice=$slice" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Expo simulator slice layout changed. Skipping framework cache."
+          fi
+      - name: Restore Expo simulator framework
+        id: framework
+        if: steps.jsi.outputs.slice != ''
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.jsi.outputs.slice }}
+          key: expo-jsi-ios-v1-${{ runner.arch }}-${{ steps.xcode.outputs.version }}-${{ hashFiles('apps/client/ios/Podfile.lock', 'pnpm-lock.yaml') }}
       - name: Configure Xcode compiler wrappers
         run: |
           set -euo pipefail
@@ -582,17 +610,25 @@ jobs:
             ccache-ios-v1-
       - name: Compile unsigned iOS simulator app
         working-directory: apps/client/ios
+        env:
+          JSI_SLICE: ${{ steps.jsi.outputs.slice }}
         run: |
           ccache --zero-stats
-          simulator_flags=()
+          # Expo verifies the slice hash against sources, headers, SDK and Swift.
+          # Leave its build phase enabled even when Actions restored the archive.
+          simulator_flags=(COMPILER_INDEX_STORE_ENABLE=NO DEBUG_INFORMATION_FORMAT=dwarf)
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            simulator_flags=(ARCHS=arm64 ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO)
+            simulator_flags+=(ARCHS=arm64 ONLY_ACTIVE_ARCH=YES)
           fi
-          xcodebuild -workspace StockCompare.xcworkspace -scheme StockCompare \
+          xcodebuild -showBuildTimingSummary -workspace StockCompare.xcworkspace -scheme StockCompare \
             -configuration Release -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO \
             "${simulator_flags[@]}" CC="$RUNNER_TEMP/ccache-clang" CXX="$RUNNER_TEMP/ccache-clang++" build
           ccache --show-stats --verbose
+          if [ -n "$JSI_SLICE" ] && [ -s "$JSI_SLICE/.build-hash" ] &&
+             [ -s "$JSI_SLICE/ExpoModulesJSI.framework/ExpoModulesJSI" ]; then
+            echo "JSI_BUILT=true" >> "$GITHUB_ENV"
+          fi
       - name: Upload compiler cache log
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -607,6 +643,14 @@ jobs:
         with:
           path: ~/.ccache
           key: ${{ steps.compiler.outputs.cache-primary-key }}
+      - name: Save Expo simulator framework from the default branch
+        if: >-
+          github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+          env.JSI_BUILT == 'true' && steps.framework.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.jsi.outputs.slice }}
+          key: ${{ steps.framework.outputs.cache-primary-key }}
       - name: Save React Native and CocoaPods downloads from the default branch
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.downloads.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

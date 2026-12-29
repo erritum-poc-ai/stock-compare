@@ -100,3 +100,47 @@ diff --git a/android/src/main/java/expo/modules/filesystem/FileSystemWatcher.kt 
 +    if (!permissions.contains(FilePermissionService.Permission.READ)) {
        throw WatcherPermissionException(path)
      }
+diff --git a/ios/Legacy/EXSessionTasks/EXSessionTaskDelegate.h b/ios/Legacy/EXSessionTasks/EXSessionTaskDelegate.h
+--- a/ios/Legacy/EXSessionTasks/EXSessionTaskDelegate.h
++++ b/ios/Legacy/EXSessionTasks/EXSessionTaskDelegate.h
+@@ -4,0 +5,2 @@
++
++NS_ASSUME_NONNULL_BEGIN
+@@ -16 +18 @@
+-- (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task didCompleteWithError:(NSError *)error;
++- (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task didCompleteWithError:(nullable NSError *)error;
+@@ -32,0 +35,2 @@
++
++NS_ASSUME_NONNULL_END
+diff --git a/ios/Legacy/EXSessionTasks/EXSessionDownloadTaskDelegate.h b/ios/Legacy/EXSessionTasks/EXSessionDownloadTaskDelegate.h
+--- a/ios/Legacy/EXSessionTasks/EXSessionDownloadTaskDelegate.h
++++ b/ios/Legacy/EXSessionTasks/EXSessionDownloadTaskDelegate.h
+@@ -3,0 +4,2 @@
++
++NS_ASSUME_NONNULL_BEGIN
+@@ -13,0 +16 @@
++NS_ASSUME_NONNULL_END
+diff --git a/ios/Legacy/EXSessionTasks/EXSessionResumableDownloadTaskDelegate.h b/ios/Legacy/EXSessionTasks/EXSessionResumableDownloadTaskDelegate.h
+--- a/ios/Legacy/EXSessionTasks/EXSessionResumableDownloadTaskDelegate.h
++++ b/ios/Legacy/EXSessionTasks/EXSessionResumableDownloadTaskDelegate.h
+@@ -4,0 +5,2 @@
++
++NS_ASSUME_NONNULL_BEGIN
+@@ -14 +16 @@
+-                        onWriteCallback:(EXDownloadDelegateOnWriteCallback)onWriteCallback
++                        onWriteCallback:(nullable EXDownloadDelegateOnWriteCallback)onWriteCallback
+@@ -18,0 +21,2 @@
++
++NS_ASSUME_NONNULL_END
+diff --git a/ios/Legacy/EXSessionTasks/EXSessionCancelableUploadTaskDelegate.h b/ios/Legacy/EXSessionTasks/EXSessionCancelableUploadTaskDelegate.h
+--- a/ios/Legacy/EXSessionTasks/EXSessionCancelableUploadTaskDelegate.h
++++ b/ios/Legacy/EXSessionTasks/EXSessionCancelableUploadTaskDelegate.h
+@@ -4,0 +5,2 @@
++
++NS_ASSUME_NONNULL_BEGIN
+@@ -12 +14 @@
+-                         onSendCallback:(EXUploadDelegateOnSendCallback)onSendCallback
++                         onSendCallback:(nullable EXUploadDelegateOnSendCallback)onSendCallback
+@@ -16,0 +19,2 @@
++
++NS_ASSUME_NONNULL_END

@@ -1,0 +1,31 @@
+diff --git a/ios/ExpoHeadModule.swift b/ios/ExpoHeadModule.swift
+--- a/ios/ExpoHeadModule.swift
++++ b/ios/ExpoHeadModule.swift
+@@ -5 +5 @@
+-import MobileCoreServices
++import UniformTypeIdentifiers
+@@ -41 +41 @@
+-internal class InvalidSchemeException: Exception {
++internal final class InvalidSchemeException: Exception, @unchecked Sendable {
+@@ -72 +72 @@
+-        return [
++        let payload: [String: Any?] = [
+@@ -86,0 +87 @@
++        return payload.mapValues { $0 ?? NSNull() }
+@@ -135 +136 @@
+-    let att = CSSearchableItemAttributeSet(itemContentType: kUTTypeText as String)
++    let att = CSSearchableItemAttributeSet(contentType: .text)
+@@ -169,2 +170,2 @@
+-    if let localUrl = value.imageUrl?.path {
+-      att.thumbnailURL = value.imageUrl
++    if let imageUrl = value.imageUrl {
++      att.thumbnailURL = imageUrl
+diff --git a/build/react-navigation/elements/useFrameSize.js b/build/react-navigation/elements/useFrameSize.js
+--- a/build/react-navigation/elements/useFrameSize.js
++++ b/build/react-navigation/elements/useFrameSize.js
+@@ -209 +209 @@
+-        if (typeof elementRef.current.getBoundingClientRect !== 'function') {
++        if (typeof window === 'undefined' || typeof window.ResizeObserver !== 'function' || typeof elementRef.current.getBoundingClientRect !== 'function') {
+@@ -217 +217 @@
+-        const observer = new ResizeObserver((entries)=>{
++        const observer = new window.ResizeObserver((entries)=>{

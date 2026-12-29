@@ -89,3 +89,169 @@ diff --git a/android/src/main/java/com/swmansion/gesturehandler/react/RNGestureH
 +    val eventDispatcher = UIManagerHelper.getEventDispatcher(reactContext)
      eventDispatcher?.dispatchEvent(event)
    }
+diff --git a/apple/RNGHStylusData.h b/apple/RNGHStylusData.h
+--- a/apple/RNGHStylusData.h
++++ b/apple/RNGHStylusData.h
+@@ -27 +27 @@
+-static CGPoint ghSpherical2tilt(double altitudeAngle, double azimuthAngle)
++static inline CGPoint ghSpherical2tilt(double altitudeAngle, double azimuthAngle)
+diff --git a/apple/RNGestureHandlerDetector.mm b/apple/RNGestureHandlerDetector.mm
+--- a/apple/RNGestureHandlerDetector.mm
++++ b/apple/RNGestureHandlerDetector.mm
+@@ -118,0 +119 @@
++            .handlerTag = event.handlerTag,
+@@ -120 +120,0 @@
+-            .handlerTag = event.handlerTag,
+@@ -199 +199 @@
+-  newLayoutMetrics.overflowInset = {.left = 1, .right = 1, .top = 1, .bottom = 1};
++  newLayoutMetrics.overflowInset = {.left = 1, .top = 1, .right = 1, .bottom = 1};
+diff --git a/apple/RNGestureHandlerManager.mm b/apple/RNGestureHandlerManager.mm
+--- a/apple/RNGestureHandlerManager.mm
++++ b/apple/RNGestureHandlerManager.mm
+@@ -162 +162 @@
+-        if (![_droppedHandlers containsObject:handlerTag]) {
++        if (![self->_droppedHandlers containsObject:handlerTag]) {
+@@ -479,0 +480 @@
++        .numberOfTouches = handler.pointerTracker.trackedPointersCount,
+@@ -480,0 +482,3 @@
++        .eventType = static_cast<int>(handler.pointerTracker.eventType),
++        .allTouches = {},
++        .changedTouches = {},
+@@ -482,4 +485,0 @@
+-        .numberOfTouches = handler.pointerTracker.trackedPointersCount,
+-        .eventType = static_cast<int>(handler.pointerTracker.eventType),
+-        .changedTouches = {},
+-        .allTouches = {},
+@@ -511,0 +512 @@
++        .numberOfTouches = handler.pointerTracker.trackedPointersCount,
+@@ -512,0 +514,3 @@
++        .eventType = static_cast<int>(handler.pointerTracker.eventType),
++        .allTouches = {},
++        .changedTouches = {},
+@@ -514,4 +517,0 @@
+-        .numberOfTouches = handler.pointerTracker.trackedPointersCount,
+-        .eventType = static_cast<int>(handler.pointerTracker.eventType),
+-        .changedTouches = {},
+-        .allTouches = {},
+diff --git a/apple/RNGestureHandlerPointerTracker.mm b/apple/RNGestureHandlerPointerTracker.mm
+--- a/apple/RNGestureHandlerPointerTracker.mm
++++ b/apple/RNGestureHandlerPointerTracker.mm
+@@ -109,2 +109 @@
+-  NSDictionary *data[registeredTouches];
+-  int nextIndex = 0;
++  NSMutableArray<NSDictionary *> *data = [NSMutableArray arrayWithCapacity:registeredTouches];
+@@ -115,5 +114,5 @@
+-      data[nextIndex++] = [self extractPointerData:i forTouch:touch];
+-    }
+-  }
+-
+-  _allPointersData = [[NSArray alloc] initWithObjects:data count:registeredTouches];
++      [data addObject:[self extractPointerData:i forTouch:touch]];
++    }
++  }
++
++  _allPointersData = [data copy];
+@@ -130,2 +129 @@
+-  NSDictionary *data[touches.count];
+-  int changedCount = 0;
++  NSMutableArray<NSDictionary *> *data = [NSMutableArray arrayWithCapacity:touches.count];
+@@ -142,8 +140,8 @@
+-    data[changedCount++] = [self extractPointerData:index forTouch:touch];
+-  }
+-
+-  if (changedCount == 0) {
+-    return;
+-  }
+-
+-  _changedPointersData = [[NSArray alloc] initWithObjects:data count:changedCount];
++    [data addObject:[self extractPointerData:index forTouch:touch]];
++  }
++
++  if (data.count == 0) {
++    return;
++  }
++
++  _changedPointersData = [data copy];
+@@ -163,2 +161 @@
+-  NSDictionary *data[touches.count];
+-  int changedCount = 0;
++  NSMutableArray<NSDictionary *> *data = [NSMutableArray arrayWithCapacity:touches.count];
+@@ -180,8 +177,8 @@
+-    data[changedCount++] = [self extractPointerData:index forTouch:touch];
+-  }
+-
+-  if (changedCount == 0) {
+-    return;
+-  }
+-
+-  _changedPointersData = [[NSArray alloc] initWithObjects:data count:changedCount];
++    [data addObject:[self extractPointerData:index forTouch:touch]];
++  }
++
++  if (data.count == 0) {
++    return;
++  }
++
++  _changedPointersData = [data copy];
+@@ -215,2 +212 @@
+-  NSDictionary *data[touches.count];
+-  int changedCount = 0;
++  NSMutableArray<NSDictionary *> *data = [NSMutableArray arrayWithCapacity:touches.count];
+@@ -227,8 +223,8 @@
+-    data[changedCount++] = [self extractPointerData:index forTouch:touch];
+-  }
+-
+-  if (changedCount == 0) {
+-    return;
+-  }
+-
+-  _changedPointersData = [[NSArray alloc] initWithObjects:data count:changedCount];
++    [data addObject:[self extractPointerData:index forTouch:touch]];
++  }
++
++  if (data.count == 0) {
++    return;
++  }
++
++  _changedPointersData = [data copy];
+@@ -274,2 +270 @@
+-    int nextIndex = 0;
+-    NSDictionary *data[registeredTouches];
++    NSMutableArray<NSDictionary *> *data = [NSMutableArray arrayWithCapacity:registeredTouches];
+@@ -280 +275 @@
+-        data[nextIndex++] = [self extractPointerData:i forTouch:touch];
++        [data addObject:[self extractPointerData:i forTouch:touch]];
+@@ -286 +281 @@
+-    _changedPointersData = [[NSArray alloc] initWithObjects:data count:registeredTouches];
++    _changedPointersData = [data copy];
+diff --git a/apple/Handlers/RNPanHandler.m b/apple/Handlers/RNPanHandler.m
+--- a/apple/Handlers/RNPanHandler.m
++++ b/apple/Handlers/RNPanHandler.m
+@@ -124 +124 @@
+-- (void)activateAfterLongPress
++- (void)handleLongPressTimeout
+@@ -178 +178 @@
+-    [self performSelector:@selector(activateAfterLongPress) withObject:nil afterDelay:_activateAfterLongPress];
++    [self performSelector:@selector(handleLongPressTimeout) withObject:nil afterDelay:_activateAfterLongPress];
+@@ -329 +329 @@
+-  [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(activateAfterLongPress) object:nil];
++  [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(handleLongPressTimeout) object:nil];
+@@ -358 +358 @@
+-    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(activateAfterLongPress) object:nil];
++    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(handleLongPressTimeout) object:nil];
+diff --git a/apple/Handlers/RNFlingHandler.m b/apple/Handlers/RNFlingHandler.m
+--- a/apple/Handlers/RNFlingHandler.m
++++ b/apple/Handlers/RNFlingHandler.m
+@@ -303,0 +304 @@
++#if TARGET_OS_OSX
+@@ -304,0 +306,3 @@
++#else
++  recognizer.direction = UISwipeGestureRecognizerDirectionRight;
++#endif
+diff --git a/apple/RNGestureHandlerModule.mm b/apple/RNGestureHandlerModule.mm
+--- a/apple/RNGestureHandlerModule.mm
++++ b/apple/RNGestureHandlerModule.mm
+@@ -47,0 +48 @@
++@synthesize dispatchToJSThread = _dispatchToJSThread;
+@@ -90,0 +92 @@
++  [super invalidate];

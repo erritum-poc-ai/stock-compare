@@ -25,6 +25,7 @@ describe('needsNativeBuild', () => {
     'packages/core/src/index.ts',
     'apps/api/src/app.ts',
     'scripts/ci/native-build-scope.ts',
+    'apps/client/hermes-globals.def',
     '.nvmrc',
     'docs.ts',
     'docs/example.ts',
@@ -74,6 +75,7 @@ describe('native scope on main', () => {
     'packages/core/src/index.ts',
     'apps/api/src/app.ts',
     'pnpm-lock.yaml',
+    'apps/client/hermes-globals.def',
     '.nvmrc',
     '.github/workflows/ci.yml',
     'scripts/ci/native-build-scope.ts',
@@ -94,10 +96,18 @@ describe('native scope on main', () => {
 });
 
 describe('changesBuildTooling', () => {
+  it('requires both native builds even when only the dependency patch changed', () => {
+    const input = diff('patches/react-native-gesture-handler@3.5.2.patch');
+    expect(needsNativeBuild(input)).toBe(true);
+    expect(changesBuildTooling(input)).toBe(true);
+  });
+
   it.each([
     '.github/workflows/ci.yml',
     'scripts/ci/native-build-scope.ts',
     'scripts/package.json',
+    'patches/react-native-svg@15.16.0.patch',
+    'apps/client/hermes-globals.def',
     '.nvmrc',
   ])('reports %s as a build tooling change', (file) => {
     expect(changesBuildTooling(diff('apps/api/src/app.ts', file))).toBe(true);

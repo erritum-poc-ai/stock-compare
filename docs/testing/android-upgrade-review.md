@@ -13,3 +13,31 @@
 | 23–26 · 31625e0, 6958265, 784f914, 9394d08 | Added API 28 cutout and SVG coverage, fixed formatting, restored ARM64 as default, and normalized checkout across Git versions. | Format locally, run both emulator profiles and retain the [normal release check](https://github.com/erritum-poc-ai/stock-compare/actions/runs/52314974394/job/161823195356). |
 
 For the next upgrade, establish the smallest passing Gradle and Kotlin change first. Review AGP defaults separately. Split unrelated warning migrations by native module with their runtime checks. The [upgrade checklist](../../patches/README.md#upgrade-checklist) describes the automated and manual gates.
+
+## Why the Android rebuild was faster
+
+The full Android job on `main` fell from **22m 12s to 6m 03s** after the upgraded toolchain had built once. Both runs built all four Android ABIs and processed 585 Gradle tasks. The ARM64-only pull request build covers less work, so it is excluded from this comparison.
+
+| Measure | [First main build after #96](https://github.com/erritum-poc-ai/stock-compare/actions/runs/52327110502/job/161836590305) | [Next main build after #100](https://github.com/erritum-poc-ai/stock-compare/actions/runs/52372375467/job/161991925058) |
+| --- | ---: | ---: |
+| First job step to completion, excluding queue time | 22m 12s | 6m 03s |
+| Gradle build | 19m 57s | 3m 17s |
+| C++ compiler cache hits | 0 of 1,540 | 1,540 of 1,540 |
+| Gradle tasks restored from cache | 67 of 585 | 208 of 585 |
+| Gradle tasks executed | 518 | 377 |
+
+**Why the old caches helped less.** GitHub Actions can restore an archive using a fallback key. Inside that archive, ccache checks compiler inputs for each compilation and Gradle checks inputs for each cacheable task. The first build restored archives from before the toolchain and native dependency changes. Gradle could reuse 67 task outputs, but every cacheable C++ call missed. Downloading the archives alone could not avoid recompilation.
+
+**What changed.** In #96 we added Gradle, Android Gradle Plugin and Kotlin versions to the Android cache keys alongside the Expo fingerprint, runner platform and JDK. This gave the upgraded build a fresh key while retaining fallback lookup. Only pushes to `main` save these caches on a primary key miss. Repeating a PR build could read the older archives but could not replace them with the newly compiled objects.
+
+The first `main` build saved both archives under the new toolchain key. The next build had a different Expo fingerprint, but fallback lookup restored those archives and ccache reused every eligible compilation. Gradle saved 16m 40s, while time outside Gradle grew by 31s. The improvement came from reuse across compatible builds. The validation checks added in #100 do not make a cold compiler run faster.
+
+**How to verify the next upgrade.** Compare two pushes to `main` with the same architecture coverage. Match the first job's `Cache saved with key` lines to the next job's `Cache restored from key` lines. Check ccache's `Hits` and `Misses`, Gradle's `actionable tasks` summary and the `BUILD SUCCESSFUL` duration. If compiler misses persist, inspect the uploaded ccache log within seven days for changes in compiler inputs.
+
+## Where to look after compiler hits approach 100% (#103)
+
+The [Android job after #100](https://github.com/erritum-poc-ai/stock-compare/actions/runs/52372375467/job/161991925058) spent 12 seconds installing ccache and another 5 seconds installing JS dependencies. CI now runs both in parallel, retries a failed package install with a fresh index and checks both exit codes. That job also spent 16 seconds saving ccache despite zero local writes. Android now skips that upload only when ccache reports zero writes after resetting its counters for the build. It still saves Gradle outputs independently. The next fingerprint can use the previous compiler archive via the fallback key.
+
+The [iOS PR build](https://github.com/erritum-poc-ai/stock-compare/actions/runs/52370311057/job/161984714675) hit 529 of 531 cacheable calls. Expo still reported 53 seconds building ExpoModulesJSI in a separate Xcode invocation. CI now saves the simulator slice and its build hash after a successful build on main. Restore requires matching runner architecture, Xcode build and both lockfiles. Expo still checks its own sources, headers and toolchain and rebuilds on mismatch. CI omits editor indexing and separate dSYM bundles for unsigned simulator builds. It keeps Release compilation and the same simulator architectures.
+
+To verify reuse, compare jobs of the same event type from their first step, excluding queue time. Check Android setup duration, ccache writes and whether the compiler upload ran. On iOS, compare the Xcode timing summary and look for `xcframework slices up to date, skipping build` after a matching main build has saved the framework. The framework build can overlap other tasks, so its full duration is not a prediction of elapsed time saved.
