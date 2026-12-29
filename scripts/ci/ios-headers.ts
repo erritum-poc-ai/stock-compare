@@ -234,7 +234,12 @@ edit(expoHeader('ExpoModulesCore', 'EXModuleRegistryHolderReactModule'), [
 const delegates = join(root, 'Headers/React_RCTAppDelegate');
 edit(join(delegates, 'RCTUIConfiguratorProtocol.h'), [
   [/@class RCTRootView;\n/, ''],
-  [/customizeRootView:\(RCTRootView \*\)/g, 'customizeRootView:(UIView *)'],
+  // UIView changes Swift's selector inference. Preserve the original override.
+  [
+    'customizeRootView:(RCTRootView *)rootView;',
+    'customizeRootView:(UIView *)rootView NS_SWIFT_NAME(customize(_:));',
+  ],
+  ['customizeRootView:(RCTRootView *)rootView', 'customizeRootView:(UIView *)rootView'],
 ]);
 edit(join(delegates, 'RCTAppSetupUtils.h'), [
   [
