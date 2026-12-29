@@ -362,7 +362,12 @@ jobs:
             -Dorg.gradle.jvmargs="-Xmx2g -XX:MaxMetaspaceSize=1g" \
             -Pandroid.kotlinVersion="$CI_KOTLIN_VERSION" \
             --init-script "$GITHUB_WORKSPACE/scripts/ci/android-plugins.gradle" \
-            :app:assembleRelease $abi_flag
+            :app:assembleRelease $abi_flag 2>&1 | tee "$RUNNER_TEMP/android-release.log"
+          # Expo logs unreadable permission sources but still exits successfully.
+          if grep -F 'Failed to open manifest file at:' "$RUNNER_TEMP/android-release.log"; then
+            echo "::error::Expo could not read dependency manifests during the maxSdkVersion check."
+            exit 1
+          fi
           ccache --show-stats --verbose
           # A fingerprint change can restore a fully reusable fallback archive.
           # Keep the normal save policy if the counter is unavailable.
