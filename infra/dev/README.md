@@ -55,3 +55,17 @@ terraform -chdir=infra/dev test
 ```
 
 The [data-licensing limits](../../README.md#data-licensing) still apply: keep access strictly owner-only on Tiingo Starter.
+
+### Manual Azure security review
+
+In GitHub Settings → Secrets and variables → Actions → Variables, add these repository variables.
+
+- `AZURE_SECURITY_CLIENT_ID` — Application (client) ID from the Entra app registration `stock-compare-security-reader`.
+- `AZURE_TENANT_ID` — Directory (tenant) ID on the same Overview page.
+- `AZURE_SUBSCRIPTION_ID` — Subscription ID on the Overview page of `rg-stock-compare-dev-aue`.
+
+Use a GitHub OIDC federated credential for this repository's main branch and Reader on the dev resource group only. No client secret or secret data access is needed. Protect main and review workflow edits because any eligible main job with OIDC permission can use this trust.
+
+After merge, select Actions → Azure security review → Run workflow on main. Check both review steps. A login failure can indicate a mismatch between the federated credential subject and GitHub's actual OIDC subject. Never print tokens for troubleshooting.
+
+The job reads management metadata and reports counts and check outcomes. A pass leaves the accepted public vault exposure and manual IAM review above open. Check Entra enterprise application assignment requirements and assigned users separately. Resource group Reader cannot establish those directory settings. The job consumes GitHub Actions minutes.

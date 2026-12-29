@@ -32,8 +32,8 @@ jobs:
         with:
           terraform_version: 1.17.3
           terraform_wrapper: false
-      - name: Test read-only vault review with synthetic assignments
-        run: python3 -B -m unittest discover -s tests -p 'test_review_vault.py'
+      - name: Test read-only reviews with synthetic data
+        run: python3 -B -m unittest discover -s tests -p 'test_review_*.py'
       - run: terraform fmt -check -recursive -diff
       - run: terraform init -backend=false -input=false -lockfile=readonly -no-color
       - run: terraform validate -no-color
