@@ -22,24 +22,6 @@ variable "tenant_id" {
   }
 }
 
-variable "log_analytics_workspace_id" {
-  description = "ARM resource ID of the landing zone's central Log Analytics workspace, in the dev subscription. Set only in HCP."
-  type        = string
-  sensitive   = true
-  nullable    = false
-
-  validation {
-    condition = startswith(
-      lower(var.log_analytics_workspace_id),
-      "/subscriptions/${lower(var.subscription_id)}/resourcegroups/"
-      ) && can(regex(
-        "^/subscriptions/[^/]+/resourcegroups/[^/]+/providers/microsoft\\.operationalinsights/workspaces/log-lz-pilot-aue$",
-        lower(var.log_analytics_workspace_id)
-    ))
-    error_message = "Use the full ARM ID of log-lz-pilot-aue in the approved dev subscription."
-  }
-}
-
 variable "api_image" {
   description = "Digest-pinned GHCR image of the Stock Compare API."
   type        = string

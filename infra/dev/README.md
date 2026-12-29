@@ -40,7 +40,7 @@ From this directory, run `python3 review_vault.py` with Azure CLI signed into th
 | --- | --- |
 | `TFC_AZURE_PROVIDER_AUTH` (env) | `true` |
 | `TFC_AZURE_PLAN_CLIENT_ID`, `TFC_AZURE_APPLY_CLIENT_ID` (env, sensitive) | Pipeline identities |
-| `tenant_id`, `subscription_id`, `log_analytics_workspace_id`, `auth_client_id` (sensitive) | Set privately |
+| `tenant_id`, `subscription_id`, `auth_client_id` (sensitive) | Set privately |
 | `tiingo_secret_enabled` | `false` until Stage 2 secret & role are in place |
 
 Image digests (`api_image`, `web_image`) live in [`images.auto.tfvars.json`](./images.auto.tfvars.json). Whenever app/core code merges to `main`, `publish-ghcr-images.yml` builds changed images, pushes the updated digests to `chore/update-ghcr-digests`, and posts a one-click PR link in the job summary (keeps the org's Actions PR-creation ban intact, zero HCP tokens in GitHub). Keep `api_image` and `web_image` unset as HCP workspace variables so the tracked file stays authoritative.
@@ -69,3 +69,12 @@ Use a GitHub OIDC federated credential for this repository's main branch and Rea
 After merge, select Actions → Azure security review → Run workflow on main. Check both review steps. A login failure can indicate a mismatch between the federated credential subject and GitHub's actual OIDC subject. Never print tokens for troubleshooting.
 
 The job reads management metadata and reports counts and check outcomes. A pass leaves the accepted public vault exposure and manual IAM review above open. Check Entra enterprise application assignment requirements and assigned users separately. Resource group Reader cannot establish those directory settings. The job consumes GitHub Actions minutes.
+
+## Platform-managed logging
+
+The environment sends console and system logs to Azure Monitor. The landing
+zone team owns the diagnostic setting and its destination. Never grant either
+application Terraform identity access to workspace keys. Remove the obsolete
+`log_analytics_workspace_id` HCP variable during migration. Coordinate the
+in-place environment change with the platform operator, verify both log
+categories at the destination and stop if a plan would replace the environment.

@@ -10,12 +10,11 @@ mock_provider "azapi" {}
 
 variables {
   # Synthetic IDs and digests only; these do not refer to deployed resources.
-  auth_client_id             = "00000000-0000-0000-0000-000000000003"
-  subscription_id            = "00000000-0000-0000-0000-000000000001"
-  tenant_id                  = "00000000-0000-0000-0000-000000000002"
-  log_analytics_workspace_id = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-example/providers/Microsoft.OperationalInsights/workspaces/log-lz-pilot-aue"
-  api_image                  = "ghcr.io/erritum-poc-ai/stock-compare-api@sha256:0000000000000000000000000000000000000000000000000000000000000001"
-  web_image                  = "ghcr.io/erritum-poc-ai/stock-compare-web@sha256:0000000000000000000000000000000000000000000000000000000000000002"
+  auth_client_id  = "00000000-0000-0000-0000-000000000003"
+  subscription_id = "00000000-0000-0000-0000-000000000001"
+  tenant_id       = "00000000-0000-0000-0000-000000000002"
+  api_image       = "ghcr.io/erritum-poc-ai/stock-compare-api@sha256:0000000000000000000000000000000000000000000000000000000000000001"
+  web_image       = "ghcr.io/erritum-poc-ai/stock-compare-web@sha256:0000000000000000000000000000000000000000000000000000000000000002"
 }
 
 run "private_entra_stage1_without_secret" {
@@ -25,10 +24,10 @@ run "private_entra_stage1_without_secret" {
     condition = (
       data.azurerm_resource_group.workload.name == "rg-stock-compare-dev-aue" &&
       azurerm_container_app_environment.dev.location == "australiaeast" &&
-      azurerm_container_app_environment.dev.logs_destination == "log-analytics" &&
-      azurerm_container_app_environment.dev.log_analytics_workspace_id == var.log_analytics_workspace_id
+      azurerm_container_app_environment.dev.logs_destination == "azure-monitor" &&
+      azurerm_container_app_environment.dev.log_analytics_workspace_id == null
     )
-    error_message = "Dev must be in its dedicated Australia East group and use the central log workspace."
+    error_message = "Dev must be in its dedicated Australia East group and send logs to Azure Monitor without a workspace key."
   }
 
   assert {
@@ -120,16 +119,6 @@ run "reject_unapproved_resource_group_location" {
   }
 
   expect_failures = [data.azurerm_resource_group.workload]
-}
-
-run "reject_cross_subscription_logs" {
-  command = plan
-
-  variables {
-    log_analytics_workspace_id = "/subscriptions/00000000-0000-0000-0000-000000000009/resourceGroups/rg-example/providers/Microsoft.OperationalInsights/workspaces/log-lz-pilot-aue"
-  }
-
-  expect_failures = [var.log_analytics_workspace_id]
 }
 
 run "reject_placeholder_tenant" {
