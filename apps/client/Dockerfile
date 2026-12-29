@@ -18,7 +18,6 @@ COPY packages/core/package.json packages/core/package.json
 RUN pnpm install --filter @stock-compare/client... --frozen-lockfile
 
 COPY apps/client/app.json apps/client/tsconfig.json apps/client/
-COPY apps/client/plugins apps/client/plugins
 COPY apps/client/src apps/client/src
 COPY packages/core/src packages/core/src
 
