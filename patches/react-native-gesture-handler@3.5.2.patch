@@ -105,34 +105,6 @@ diff --git a/apple/RNGestureHandlerDetector.mm b/apple/RNGestureHandlerDetector.
 @@ -199 +199 @@
 -  newLayoutMetrics.overflowInset = {.left = 1, .right = 1, .top = 1, .bottom = 1};
 +  newLayoutMetrics.overflowInset = {.left = 1, .top = 1, .right = 1, .bottom = 1};
-diff --git a/apple/RNGestureHandlerManager.mm b/apple/RNGestureHandlerManager.mm
---- a/apple/RNGestureHandlerManager.mm
-+++ b/apple/RNGestureHandlerManager.mm
-@@ -162 +162 @@
--        if (![_droppedHandlers containsObject:handlerTag]) {
-+        if (![self->_droppedHandlers containsObject:handlerTag]) {
-@@ -479,0 +480 @@
-+        .numberOfTouches = handler.pointerTracker.trackedPointersCount,
-@@ -480,0 +482,3 @@
-+        .eventType = static_cast<int>(handler.pointerTracker.eventType),
-+        .allTouches = {},
-+        .changedTouches = {},
-@@ -482,4 +485,0 @@
--        .numberOfTouches = handler.pointerTracker.trackedPointersCount,
--        .eventType = static_cast<int>(handler.pointerTracker.eventType),
--        .changedTouches = {},
--        .allTouches = {},
-@@ -511,0 +512 @@
-+        .numberOfTouches = handler.pointerTracker.trackedPointersCount,
-@@ -512,0 +514,3 @@
-+        .eventType = static_cast<int>(handler.pointerTracker.eventType),
-+        .allTouches = {},
-+        .changedTouches = {},
-@@ -514,4 +517,0 @@
--        .numberOfTouches = handler.pointerTracker.trackedPointersCount,
--        .eventType = static_cast<int>(handler.pointerTracker.eventType),
--        .changedTouches = {},
--        .allTouches = {},
 diff --git a/apple/RNGestureHandlerPointerTracker.mm b/apple/RNGestureHandlerPointerTracker.mm
 --- a/apple/RNGestureHandlerPointerTracker.mm
 +++ b/apple/RNGestureHandlerPointerTracker.mm
@@ -248,10 +220,58 @@ diff --git a/apple/Handlers/RNFlingHandler.m b/apple/Handlers/RNFlingHandler.m
 +#else
 +  recognizer.direction = UISwipeGestureRecognizerDirectionRight;
 +#endif
+diff --git a/apple/RNGestureHandlerManager.h b/apple/RNGestureHandlerManager.h
+--- a/apple/RNGestureHandlerManager.h
++++ b/apple/RNGestureHandlerManager.h
+@@ -3,0 +4 @@
++#import <React/RCTEventEmitter.h>
+@@ -13,0 +15 @@
++@property (nonatomic, weak, nullable) RCTEventEmitter *deviceEmitter;
+diff --git a/apple/RNGestureHandlerManager.mm b/apple/RNGestureHandlerManager.mm
+--- a/apple/RNGestureHandlerManager.mm
++++ b/apple/RNGestureHandlerManager.mm
+@@ -162 +162 @@
+-        if (![_droppedHandlers containsObject:handlerTag]) {
++        if (![self->_droppedHandlers containsObject:handlerTag]) {
+@@ -479,0 +480 @@
++        .numberOfTouches = handler.pointerTracker.trackedPointersCount,
+@@ -480,0 +482,3 @@
++        .eventType = static_cast<int>(handler.pointerTracker.eventType),
++        .allTouches = {},
++        .changedTouches = {},
+@@ -482,4 +485,0 @@
+-        .numberOfTouches = handler.pointerTracker.trackedPointersCount,
+-        .eventType = static_cast<int>(handler.pointerTracker.eventType),
+-        .changedTouches = {},
+-        .allTouches = {},
+@@ -511,0 +512 @@
++        .numberOfTouches = handler.pointerTracker.trackedPointersCount,
+@@ -512,0 +514,3 @@
++        .eventType = static_cast<int>(handler.pointerTracker.eventType),
++        .allTouches = {},
++        .changedTouches = {},
+@@ -514,4 +517,0 @@
+-        .numberOfTouches = handler.pointerTracker.trackedPointersCount,
+-        .eventType = static_cast<int>(handler.pointerTracker.eventType),
+-        .changedTouches = {},
+-        .allTouches = {},
+@@ -579 +579 @@
+-  [_eventDispatcher sendDeviceEventWithName:@"onGestureHandlerStateChange" body:body];
++  [self.deviceEmitter sendEventWithName:@"onGestureHandlerStateChange" body:body];
 diff --git a/apple/RNGestureHandlerModule.mm b/apple/RNGestureHandlerModule.mm
 --- a/apple/RNGestureHandlerModule.mm
 +++ b/apple/RNGestureHandlerModule.mm
 @@ -47,0 +48 @@
 +@synthesize dispatchToJSThread = _dispatchToJSThread;
-@@ -90,0 +92 @@
+@@ -65,0 +67,7 @@
++// Gesture subscriptions are attached through JS DeviceEventEmitter, outside
++// NativeEventEmitter's addListener/removeListeners accounting.
++- (instancetype)init
++{
++  return [super initWithDisabledObservation];
++}
++
+@@ -90,0 +99 @@
 +  [super invalidate];
+@@ -123,0 +133 @@
++  [RNGestureHandlerModule handlerManagerForModuleId:_moduleId].deviceEmitter = self;

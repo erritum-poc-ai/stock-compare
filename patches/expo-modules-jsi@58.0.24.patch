@@ -1,7 +1,26 @@
 diff --git a/apple/Package.swift b/apple/Package.swift
 --- a/apple/Package.swift
 +++ b/apple/Package.swift
-@@ -109,6 +109,2 @@
+@@ -70,0 +71,18 @@
++// Link the same dynamic libraries embedded by the app. Build each architecture
++// against its own slice, resolving JSI references at link time.
++let nativeLinkSettings: [LinkerSetting] = {
++  guard let slice = ProcessInfo.processInfo.environment["EXPO_IOS_LINK_SLICE"] else {
++    return [.unsafeFlags(["-Xlinker", "-undefined", "-Xlinker", "dynamic_lookup"])]
++  }
++  return [
++    .unsafeFlags([
++      "-F\(podsRoot)/React-Core-prebuilt/React.xcframework/\(slice)",
++      "-F\(podsRoot)/hermes-engine/destroot/Library/Frameworks/universal/hermesvm.xcframework/\(slice)",
++      "-F\(podsRoot)/ReactNativeDependencies/framework/packages/react-native/ReactNativeDependencies.xcframework/\(slice)"
++    ]),
++    .linkedFramework("React"),
++    .linkedFramework("hermesvm"),
++    .linkedFramework("ReactNativeDependencies")
++  ]
++}()
++
+@@ -109,6 +127,2 @@
 -          // Xcode 27 reports a warning left on a SwiftCompile task as "the following command
 -          // failed with exit code 0 but produced no further output" and fails the host app's
 -          // build phase, with nothing pointing at the cause. These groups are the ones that have
@@ -10,3 +29,23 @@ diff --git a/apple/Package.swift b/apple/Package.swift
 -          "-Werror", "NoUsage",
 +          // Enforce all Swift warnings across toolchains with different group names.
 +          "-warnings-as-errors",
+@@ -127,8 +141 @@
+-      linkerSettings: [
+-        // React, ReactCommon, hermes, and JSI symbols are provided by the host
+-        // app at final link time. Defer their resolution so the xcframework
+-        // builds without those static libs being available here.
+-        .unsafeFlags([
+-          "-Xlinker", "-undefined", "-Xlinker", "dynamic_lookup",
+-        ])
+-      ],
++      linkerSettings: nativeLinkSettings
+diff --git a/apple/scripts/build-xcframework.sh b/apple/scripts/build-xcframework.sh
+--- a/apple/scripts/build-xcframework.sh
++++ b/apple/scripts/build-xcframework.sh
+@@ -185,0 +186,4 @@
++  local link_slice=""
++  case "$platform" in
++    iphoneos|iphonesimulator) link_slice="$slice_id" ;;
++  esac
+@@ -243,0 +248 @@
++    ${link_slice:+"EXPO_IOS_LINK_SLICE=$link_slice"} \

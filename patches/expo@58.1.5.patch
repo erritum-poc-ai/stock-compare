@@ -196,3 +196,12 @@ diff --git a/ios/ExpoLoader/EXAppDelegatesLoader.m b/ios/ExpoLoader/EXAppDelegat
 +#if __has_include(<ExpoModulesCore/ExpoModulesCore-Swift.h>)
 +#import <ExpoModulesCore/ExpoModulesCore-Swift.h>
 +#endif
+diff --git a/ios/ExpoObjC/AppDelegates/EXLegacyAppDelegateWrapper.m b/ios/ExpoObjC/AppDelegates/EXLegacyAppDelegateWrapper.m
+--- a/ios/ExpoObjC/AppDelegates/EXLegacyAppDelegateWrapper.m
++++ b/ios/ExpoObjC/AppDelegates/EXLegacyAppDelegateWrapper.m
+@@ -77,0 +78,3 @@
++// Only apps targeting pre-iOS 13 need the retired fetch delegate.
++// Stock Compare has no background fetch mode. Use BGTaskScheduler for new work.
++#if __IPHONE_OS_VERSION_MIN_REQUIRED < 130000
+@@ -109,0 +113 @@
++#endif
