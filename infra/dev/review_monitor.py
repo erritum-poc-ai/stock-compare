@@ -60,9 +60,6 @@ if __name__ == "__main__":
                         "Azure Logs request failed", "Incomplete Azure Logs response"}:
             sys.exit(str(exc))
         sys.exit("Invalid ingestion evidence.")
-    for stream in STREAMS:
-        count, latest = counts.get(stream, (0, "none"))
-        print(f"{stream}: records={count} latestUTC={latest}")
     if not exact:
         sys.exit("Could not attribute the query to the workload workspace alone.")
     if len(counts) != len(STREAMS):
