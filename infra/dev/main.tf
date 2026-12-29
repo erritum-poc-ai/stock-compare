@@ -36,13 +36,13 @@ resource "azurerm_user_assigned_identity" "app" {
 }
 
 resource "azurerm_container_app_environment" "dev" {
-  name                       = "cae-stock-compare-dev-aue"
-  resource_group_name        = data.azurerm_resource_group.workload.name
-  location                   = local.location
-  logs_destination           = "log-analytics"
-  log_analytics_workspace_id = var.log_analytics_workspace_id
-  public_network_access      = "Enabled"
-  tags                       = local.required_tags
+  name                = "cae-stock-compare-dev-aue"
+  resource_group_name = data.azurerm_resource_group.workload.name
+  location            = local.location
+  # The platform owns the diagnostic setting and all destination permissions.
+  logs_destination      = "azure-monitor"
+  public_network_access = "Enabled"
+  tags                  = local.required_tags
 
   workload_profile {
     name                  = "Consumption"
