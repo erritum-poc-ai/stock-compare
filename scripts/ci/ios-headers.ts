@@ -202,6 +202,11 @@ for (const suffix of ['', 'Download', 'ResumableDownload', 'CancelableUpload']) 
     ['@interface', 'NS_ASSUME_NONNULL_BEGIN\n\n@interface'],
     ['@end', '@end\n\nNS_ASSUME_NONNULL_END'],
   ];
+  if (suffix === 'ResumableDownload' || suffix === 'CancelableUpload') {
+    const task =
+      suffix === 'ResumableDownload' ? 'NSURLSessionDownloadTask' : 'NSURLSessionUploadTask';
+    changes.push([task + ' *task', task + ' * _Nonnull task']);
+  }
   if (!suffix) changes.push(['(NSError *)error', '(nullable NSError *)error']);
   if (suffix === 'ResumableDownload')
     changes.push([
@@ -222,3 +227,50 @@ edit(expoHeader('ExpoModulesCore', 'EXImageLoader'), [
 edit(expoHeader('ExpoModulesCore', 'EXModuleRegistryHolderReactModule'), [
   ['@protocol RCTBridgeModule;', '#import <React/RCTBridgeModule.h>'],
 ]);
+
+// Fabric passes a UIView (including surface hosting proxy views) to this
+// delegate. Expo's Swift override already takes UIView. The legacy executor
+// factory must also tell its callers that its return type is deprecated.
+const delegates = join(root, 'Headers/React_RCTAppDelegate');
+edit(join(delegates, 'RCTUIConfiguratorProtocol.h'), [
+  [/@class RCTRootView;\n/, ''],
+  [/customizeRootView:\(RCTRootView \*\)/g, 'customizeRootView:(UIView *)'],
+]);
+edit(join(delegates, 'RCTAppSetupUtils.h'), [
+  [
+    'std::unique_ptr<facebook::react::JSExecutorFactory> RCTAppSetupDefaultJsExecutorFactory(',
+    '[[deprecated("Use the React Native host runtime instead of the legacy JS executor.")]]\nstd::unique_ptr<facebook::react::JSExecutorFactory> RCTAppSetupDefaultJsExecutorFactory(',
+  ],
+]);
+
+// Expo's app template lists libc++ explicitly. When CocoaPods provides it
+// through inherited flags, keep a single link dependency in each configuration.
+const project = '../StockCompare.xcodeproj/project.pbxproj';
+const configs = ['debug', 'release'].map(
+  (config) => 'Target Support Files/Pods-StockCompare/Pods-StockCompare.' + config + '.xcconfig',
+);
+if (
+  configs.every((path) =>
+    /^OTHER_LDFLAGS = .* -l"?c\+\+"?(?: |$)/m.test(readFileSync(path, 'utf8')),
+  )
+) {
+  const original = readFileSync(project, 'utf8');
+  const linked = original.replace(/OTHER_LDFLAGS = \([^)]*?\$\(inherited\)[^;]*?\);/g, (flags) =>
+    flags.replace(/^[ \t]*"-lc\+\+",\n/m, ''),
+  );
+  if (linked !== original) writeFileSync(project, linked);
+}
+// Xcode can resolve TOOLCHAIN_DIR to Metal's auxiliary toolchain. The Swift
+// runtime lives in Xcode's compiler toolchain, alongside swiftc.
+for (const config of configs) {
+  const swiftPath = '$(TOOLCHAIN_DIR)/usr/lib/swift/$(PLATFORM_NAME)';
+  const source = readFileSync(config, 'utf8');
+  if (source.includes(swiftPath)) {
+    edit(config, [
+      [
+        swiftPath,
+        '$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME)',
+      ],
+    ]);
+  }
+}
