@@ -532,26 +532,27 @@ jobs:
           key: ios-downloads-v1-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: ios-downloads-v1-
       - run: pnpm install --frozen-lockfile
-      - name: Generate iOS project
+      - name: Generate iOS project and install native dependencies through Expo
         id: xcode
-        working-directory: apps/client
-        run: |
-          pnpm exec expo prebuild --platform ios --no-install
-          echo "version=$(xcodebuild -version | awk '/Build version/ {print $3}')" >> "$GITHUB_OUTPUT"
-      - name: Install CocoaPods dependencies and ccache in parallel
         working-directory: apps/client
         env:
           COCOAPODS_DISABLE_STATS: 'true'
         run: |
           set -euo pipefail
-          # Only Xcode needs ccache. Join both installers and propagate either failure.
+          echo "version=$(xcodebuild -version | awk '/Build version/ {print $3}')" >> "$GITHUB_OUTPUT"
+          # Let the locked Expo CLI install pods as part of a fresh prebuild.
+          # Only Xcode needs ccache. Preserve failures from both parallel tasks.
           (command -v ccache > /dev/null || brew install ccache) &
           brew_pid=$!
-          pod_status=0
-          pod install --project-directory=ios --no-repo-update || pod_status=$?
-          echo "CocoaPods finished after ${SECONDS}s"
+          expo_status=0
+          pnpm exec expo prebuild --platform ios --pnpm || expo_status=$?
           wait "$brew_pid"
-          exit "$pod_status"
+          if (( expo_status != 0 )); then exit "$expo_status"; fi
+          # Expo can finish generation even if the native installation did not finish.
+          test -s ios/Podfile.lock
+          cmp ios/Podfile.lock ios/Pods/Manifest.lock
+          test -s ios/StockCompare.xcworkspace/contents.xcworkspacedata
+          git diff --exit-code -- ../../pnpm-lock.yaml
       - name: Prepare Release simulator module headers
         working-directory: apps/client/ios/Pods
         run: node ../../../../scripts/ci/ios-headers.ts
