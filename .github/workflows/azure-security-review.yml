@@ -1,0 +1,48 @@
+name: Azure security review
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  review:
+    if: github.ref == 'refs/heads/main' && github.repository == 'erritum-poc-ai/stock-compare'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AZURE_CORE_OUTPUT: none
+      AZURE_CORE_COLLECT_TELEMETRY: 'false'
+      AZURE_SECURITY_CLIENT_ID: ${{ vars.AZURE_SECURITY_CLIENT_ID }}
+      AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+    steps:
+      - name: Check repository variables
+        run: |
+          for key in AZURE_SECURITY_CLIENT_ID AZURE_TENANT_ID AZURE_SUBSCRIPTION_ID; do
+            if [[ ! ${!key} =~ ^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$ ]]; then
+              echo "::error::Missing or invalid repository variable $key"
+              exit 1
+            fi
+            echo "::add-mask::${!key}"
+          done
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Sign in with the resource group Reader
+        id: login
+        uses: azure/login@514eba5804f0f7e4d1ff10eb33856fe14bc5f3f2 # v2.3.2
+        with:
+          client-id: ${{ vars.AZURE_SECURITY_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Check vault protection and visible role assignments
+        run: |
+          echo "::warning::Dev accepts public vault access. Review the network fields and other grants even if checks pass."
+          python3 -B infra/dev/review_vault.py
+      - name: Check Container Apps ingress and sign-in
+        if: "!cancelled() && steps.login.outcome == 'success'"
+        run: python3 -B infra/dev/review_apps.py
