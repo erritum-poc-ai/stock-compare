@@ -63,3 +63,25 @@ diff --git a/android/build.gradle b/android/build.gradle
 +  namespace = "expo.modules.constants"
    defaultConfig {
      versionCode 33
+diff --git a/ios/EXConstantsObjC/EXConstantsService.m b/ios/EXConstantsObjC/EXConstantsService.m
+--- a/ios/EXConstantsObjC/EXConstantsService.m
++++ b/ios/EXConstantsObjC/EXConstantsService.m
+@@ -65 +65 @@
+-  __block CGSize statusBarSize;
++  __block CGSize statusBarSize = CGSizeZero;
+@@ -67 +67,9 @@
+-    statusBarSize = [UIApplication sharedApplication].statusBarFrame.size;
++    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
++      if ([scene isKindOfClass:UIWindowScene.class] && scene.activationState == UISceneActivationStateForegroundActive) {
++        UIWindowScene *windowScene = (UIWindowScene *)scene;
++        if (windowScene.keyWindow) {
++          statusBarSize = windowScene.statusBarManager.statusBarFrame.size;
++          break;
++        }
++      }
++    }
+diff --git a/ios/EXConstantsObjC/include/EXConstants/EXConstantsService.h b/ios/EXConstantsObjC/include/EXConstants/EXConstantsService.h
+--- a/ios/EXConstantsObjC/include/EXConstants/EXConstantsService.h
++++ b/ios/EXConstantsObjC/include/EXConstants/EXConstantsService.h
+@@ -18 +17,0 @@
+-+ (NSNumber *)deviceYear;

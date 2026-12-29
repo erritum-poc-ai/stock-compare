@@ -1,0 +1,9 @@
+diff --git a/apple/worklets/apple/AssertTurboModuleManagerQueue.h b/apple/worklets/apple/AssertTurboModuleManagerQueue.h
+--- a/apple/worklets/apple/AssertTurboModuleManagerQueue.h
++++ b/apple/worklets/apple/AssertTurboModuleManagerQueue.h
+@@ -9 +9 @@
+-static bool IsTurboModuleManagerQueue() {
++static inline bool IsTurboModuleManagerQueue() {
+@@ -14 +14 @@
+-static void AssertTurboModuleManagerQueue() {
++static inline void AssertTurboModuleManagerQueue() {

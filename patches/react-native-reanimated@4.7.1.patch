@@ -290,3 +290,52 @@ diff --git a/android/src/main/java/com/swmansion/reanimated/sensor/ReanimatedSen
 +            context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
          this.interval = if (interval == -1) DEFAULT_INTERVAL else interval
      }
+diff --git a/apple/reanimated/apple/REANodesManager.h b/apple/reanimated/apple/REANodesManager.h
+--- a/apple/reanimated/apple/REANodesManager.h
++++ b/apple/reanimated/apple/REANodesManager.h
+@@ -4,0 +5,2 @@
++
++NS_ASSUME_NONNULL_BEGIN
+@@ -13 +15 @@
+-@property (weak) RCTSurfacePresenter *surfacePresenter;
++@property (weak, nullable) RCTSurfacePresenter *surfacePresenter;
+@@ -25,0 +28,2 @@
++
++NS_ASSUME_NONNULL_END
+diff --git a/Common/cpp/reanimated/LayoutAnimations/LayoutAnimationsUtils.h b/Common/cpp/reanimated/LayoutAnimations/LayoutAnimationsUtils.h
+--- a/Common/cpp/reanimated/LayoutAnimations/LayoutAnimationsUtils.h
++++ b/Common/cpp/reanimated/LayoutAnimations/LayoutAnimationsUtils.h
+@@ -12,0 +13,2 @@
++#include <limits>
++#include <stdexcept>
+@@ -135 +137,4 @@
+-    for (int i = children.size() - 1; i >= 0; i--) {
++    if (children.size() > static_cast<size_t>(std::numeric_limits<int>::max())) {
++      throw std::overflow_error("Animation child index exceeds the native index range");
++    }
++    for (int i = static_cast<int>(children.size()) - 1; i >= 0; i--) {
+diff --git a/apple/reanimated/apple/REAAssertTurboModuleManagerQueue.h b/apple/reanimated/apple/REAAssertTurboModuleManagerQueue.h
+--- a/apple/reanimated/apple/REAAssertTurboModuleManagerQueue.h
++++ b/apple/reanimated/apple/REAAssertTurboModuleManagerQueue.h
+@@ -9 +9 @@
+-static bool REAIsTurboModuleManagerQueue() {
++static inline bool REAIsTurboModuleManagerQueue() {
+@@ -14 +14 @@
+-static void REAAssertTurboModuleManagerQueue() {
++static inline void REAAssertTurboModuleManagerQueue() {
+diff --git a/apple/reanimated/apple/REAAssertJavaScriptQueue.h b/apple/reanimated/apple/REAAssertJavaScriptQueue.h
+--- a/apple/reanimated/apple/REAAssertJavaScriptQueue.h
++++ b/apple/reanimated/apple/REAAssertJavaScriptQueue.h
+@@ -7 +7 @@
+-static BOOL REAIsJavaScriptQueue()
++static inline BOOL REAIsJavaScriptQueue()
+@@ -12 +12 @@
+-static void REAAssertJavaScriptQueue()
++static inline void REAAssertJavaScriptQueue()
+diff --git a/apple/reanimated/apple/keyboardObserver/REAKeyboardEventObserver.mm b/apple/reanimated/apple/keyboardObserver/REAKeyboardEventObserver.mm
+--- a/apple/reanimated/apple/keyboardObserver/REAKeyboardEventObserver.mm
++++ b/apple/reanimated/apple/keyboardObserver/REAKeyboardEventObserver.mm
+@@ -440,2 +440 @@
+-    // NOLINTNEXTLINE(clang-diagnostic-deprecated-declarations)
+-    auto window = [self findView:[UIApplication sharedApplication].windows
++    auto window = [self findView:REAFindKeyWindow().windowScene.windows

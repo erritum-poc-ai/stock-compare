@@ -28,3 +28,9 @@ Check upstream sources and remove resolved hunks and obsolete entries from `patc
 4. Change CI tool pins together when required. The Gradle init script checks the selected classpaths and included plugin Java targets during configuration. Review the Android PR job (ARM64), package assertions and both container jobs. For toolchain, SDK or native patch upgrades also dispatch **CI** twice on the branch with **android_smoke** set to **28** and **35**. Review the Android job even if a different job fails. These manual x86-64 probes supplement the release build.
 
 See the [review of the Gradle 9.9.4 upgrade](../docs/testing/android-upgrade-review.md) for the failures behind these checks.
+
+## iOS header and initializer fixes
+
+The SVG and Gesture Handler patches also define header-only conversion helpers as static inline functions so each translation unit can use them without emitting unused local definitions. The Gesture Handler and Safe Area Context aggregate initializers follow the generated event field order and React Native RectangleEdges layout. When updating either library, compare the native initializers against its codegen specs and check the Release simulator build log. No diagnostic flags are changed.
+
+Expo filesystem session delegates declare nullable errors and optional progress callbacks. The directory interface follows FileSystemManager's Swift String and URL contracts. Reanimated keeps its weak surface presenter nullable. Gesture tracking now snapshots only the touches collected, and SVG text uses owned glyph buffers and reads the first index of the next nonempty run. Verify download progress, touch cancellation and mixed-font text on iOS before rollout.

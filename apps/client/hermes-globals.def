@@ -1,0 +1,9 @@
+// Hermes built-ins
+var Promise, Intl;
+// React Native InitializeCore, network and DOM shims
+var URL, fetch, AbortSignal, setTimeout, performance, clearTimeout, Node;
+var Blob, FileReader, FormData, URLSearchParams, XMLHttpRequest, ErrorUtils;
+var Request, clearImmediate, requestAnimationFrame, Headers, requestIdleCallback;
+var cancelIdleCallback, cancelAnimationFrame, alert;
+// Metro stream shims, Expo runtime and React Navigation
+var TransformStream, TextDecoder, atob, ReadableStream, REACT_NAVIGATION_DEVTOOLS, btoa;

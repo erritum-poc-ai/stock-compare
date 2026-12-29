@@ -129,3 +129,70 @@ diff --git a/android/src/main/java/expo/modules/ReactActivityDelegateWrapper.kt 
 -    return delegate.reactInstanceManager
    }
  
+diff --git a/ios/Expo/Fetch/ExpoFetchModule.swift b/ios/Expo/Fetch/ExpoFetchModule.swift
+--- a/ios/Expo/Fetch/ExpoFetchModule.swift
++++ b/ios/Expo/Fetch/ExpoFetchModule.swift
+@@ -81 +81 @@
+-          promise.resolve(NativeArrayBuffer.wrap(dataWithoutCopy: data))
++          promise.resolve(ArrayBuffer.wrap(dataWithoutCopy: data))
+diff --git a/ios/Expo/ExpoReactNativeFactory.swift b/ios/Expo/ExpoReactNativeFactory.swift
+--- a/ios/Expo/ExpoReactNativeFactory.swift
++++ b/ios/Expo/ExpoReactNativeFactory.swift
+@@ -112 +112 @@
+-    guard let delegate = self.delegate else {
++    guard self.delegate != nil else {
+diff --git a/ios/ExpoObjC/EXAppDefinesLoader.m b/ios/ExpoObjC/EXAppDefinesLoader.m
+--- a/ios/ExpoObjC/EXAppDefinesLoader.m
++++ b/ios/ExpoObjC/EXAppDefinesLoader.m
+@@ -13 +12,0 @@
+-  BOOL APP_DEBUG;
+diff --git a/ios/Expo/Fetch/FetchExceptions.swift b/ios/Expo/Fetch/FetchExceptions.swift
+--- a/ios/Expo/Fetch/FetchExceptions.swift
++++ b/ios/Expo/Fetch/FetchExceptions.swift
+@@ -5 +5 @@
+-internal final class FetchUnknownException: Exception {
++internal final class FetchUnknownException: Exception, @unchecked Sendable {
+@@ -11 +11 @@
+-internal final class FetchRequestCanceledException: Exception {
++internal final class FetchRequestCanceledException: Exception, @unchecked Sendable {
+@@ -17 +17 @@
+-internal final class FetchRedirectException: Exception {
++internal final class FetchRedirectException: Exception, @unchecked Sendable {
+@@ -23 +23 @@
+-internal final class FetchBlobModuleUnavailableException: Exception {
++internal final class FetchBlobModuleUnavailableException: Exception, @unchecked Sendable {
+diff --git a/ios/ExpoObjC/include/Expo/ExpoReactNativeFactory.h b/ios/ExpoObjC/include/Expo/ExpoReactNativeFactory.h
+--- a/ios/ExpoObjC/include/Expo/ExpoReactNativeFactory.h
++++ b/ios/ExpoObjC/include/Expo/ExpoReactNativeFactory.h
+@@ -11 +11 @@
+-@interface EXReactNativeFactory : RCTReactNativeFactory <RCTHostDelegate>
++@interface EXReactNativeFactory : RCTReactNativeFactory
+diff --git a/build/async-require/fetchThenEvalJs.js b/build/async-require/fetchThenEvalJs.js
+--- a/build/async-require/fetchThenEvalJs.js
++++ b/build/async-require/fetchThenEvalJs.js
+@@ -20 +20,2 @@
+-            return eval(body);
++            // Split bundles execute as global scripts, outside the loader closure.
++            return globalThis.eval(body);
+diff --git a/ios/Expo/Fetch/NativeResponse.swift b/ios/Expo/Fetch/NativeResponse.swift
+--- a/ios/Expo/Fetch/NativeResponse.swift
++++ b/ios/Expo/Fetch/NativeResponse.swift
+@@ -195 +195 @@
+-    completionHandler: @escaping (URLRequest?) -> Void
++    completionHandler: @escaping @Sendable (URLRequest?) -> Void
+diff --git a/ios/Expo/Fetch/ExpoURLSessionTask.swift b/ios/Expo/Fetch/ExpoURLSessionTask.swift
+--- a/ios/Expo/Fetch/ExpoURLSessionTask.swift
++++ b/ios/Expo/Fetch/ExpoURLSessionTask.swift
+@@ -62 +62 @@
+-    completionHandler: @escaping (URLRequest?) -> Void
++    completionHandler: @escaping @Sendable (URLRequest?) -> Void
+@@ -100 +100 @@
+-    completionHandler: @escaping (URLRequest?) -> Void
++    completionHandler: @escaping @Sendable (URLRequest?) -> Void
+diff --git a/ios/ExpoLoader/EXAppDelegatesLoader.m b/ios/ExpoLoader/EXAppDelegatesLoader.m
+--- a/ios/ExpoLoader/EXAppDelegatesLoader.m
++++ b/ios/ExpoLoader/EXAppDelegatesLoader.m
+@@ -5,0 +6,3 @@
++#if __has_include(<ExpoModulesCore/ExpoModulesCore-Swift.h>)
++#import <ExpoModulesCore/ExpoModulesCore-Swift.h>
++#endif

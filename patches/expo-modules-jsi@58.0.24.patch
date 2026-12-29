@@ -1,0 +1,12 @@
+diff --git a/apple/Package.swift b/apple/Package.swift
+--- a/apple/Package.swift
++++ b/apple/Package.swift
+@@ -109,6 +109,2 @@
+-          // Xcode 27 reports a warning left on a SwiftCompile task as "the following command
+-          // failed with exit code 0 but produced no further output" and fails the host app's
+-          // build phase, with nothing pointing at the cause. These groups are the ones that have
+-          // actually bitten us, so reject them at the line that causes them.
+-          "-Werror", "ImplicitStrongCapture",
+-          "-Werror", "NoUsage",
++          // Enforce all Swift warnings across toolchains with different group names.
++          "-warnings-as-errors",

@@ -49,7 +49,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-          cache: pnpm
+          package-manager-cache: false
       - name: Decide whether native builds are needed
         id: classify
         env:
@@ -129,6 +129,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
+          # Only Verify writes the shared Linux store on a cold lockfile.
           cache: pnpm
       - name: Install locked dependencies
         id: install
@@ -237,7 +238,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-          cache: pnpm
+          package-manager-cache: false
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -546,6 +547,9 @@ jobs:
           echo "CocoaPods finished after ${SECONDS}s"
           wait "$brew_pid"
           exit "$pod_status"
+      - name: Prepare Release simulator module headers
+        working-directory: apps/client/ios/Pods
+        run: node ../../../../scripts/ci/ios-headers.ts
       # Expo builds this Swift framework in a separate Xcode invocation outside ccache.
       # Resolve the installed package rather than depending on pnpm's store layout.
       - name: Locate Expo's simulator framework
