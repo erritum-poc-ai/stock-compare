@@ -620,7 +620,7 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             simulator_flags+=(ARCHS=arm64 ONLY_ACTIVE_ARCH=YES)
           fi
-          xcodebuild -showBuildTimingSummary -workspace StockCompare.xcworkspace -scheme StockCompare \
+          xcodebuild -toolchain com.apple.dt.toolchain.XcodeDefault -showBuildTimingSummary -workspace StockCompare.xcworkspace -scheme StockCompare \
             -configuration Release -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO \
             "${simulator_flags[@]}" CC="$RUNNER_TEMP/ccache-clang" CXX="$RUNNER_TEMP/ccache-clang++" build
