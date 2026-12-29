@@ -61,4 +61,4 @@ jobs:
           - [ ] \`pnpm --filter @stock-compare/client exec expo install ${install}\`, then \`expo install --fix\`
           - [ ] Check Node, TypeScript and Oxlint (oxlint-tsgolint) compatibility
           - [ ] Update ADR 0001 / decision log if versions or policy change
-          - [ ] CI green, including the Android and iOS native builds"
+          - [ ] CI green, including the API and web builds"

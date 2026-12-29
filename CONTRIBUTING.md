@@ -16,8 +16,6 @@ Requirements: Node 26.14 (see `.nvmrc`) and pnpm 12.29 (`packageManager` in `pac
 pnpm install --frozen-lockfile
 pnpm dev:api        # API on http://127.0.0.1:3000
 pnpm web            # Expo web
-pnpm android        # Requires Android SDK and JDK 17+
-pnpm ios            # Requires macOS and Xcode
 ```
 
 ### API environment
@@ -45,7 +43,7 @@ Run all of these before pushing. CI runs the same commands.
 | `pnpm test:stress` | Offline integration, fault, quota and load checks against provider stubs ([details](./docs/testing/integration-stress.md)) |
 | `pnpm security:secrets` | Secretlint |
 | `pnpm security:audit` | `pnpm audit --audit-level high` |
-| `pnpm build` | API bundle plus web, Android and iOS JavaScript exports |
+| `pnpm build` | API bundle plus web JavaScript export |
 
 ## Rules
 

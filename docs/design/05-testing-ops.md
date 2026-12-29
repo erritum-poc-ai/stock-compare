@@ -20,20 +20,13 @@ Prove correctness with offline, repeatable tests and report platform coverage ho
 
 `ci.yml` runs on every push and pull request:
 
-1. **Verify and bundle:** frozen install, `format:check`, `lint` (type-aware), `typecheck`, `test`, Secretlint, `pnpm audit --audit-level high`, then `pnpm build` (API bundle plus web, Android and iOS JavaScript exports).
-2. **Android APK:** `expo prebuild` and Gradle `assembleRelease` on Ubuntu. Signed with the generated development keystore, so it is a test artifact, not a store build.
-3. **iOS simulator build:** `expo prebuild`, CocoaPods and `xcodebuild` on a macOS runner with code signing disabled. It proves the iOS project compiles; it is not a device or App Store build.
+1. **Verify and bundle:** frozen install, `format:check`, `lint` (type-aware), `typecheck`, `test`, Secretlint, `pnpm audit --audit-level high`, then `pnpm build` (API bundle plus web JavaScript export).
 
 The verify job also runs `expo install --check` so dependency updates cannot drift from the Expo SDK.
 
 **Build-time controls (issue #5):**
 
-- **Native build selection.** `scripts/ci/native-build-scope.ts` checks both paths of renames. Documentation-only PRs skip native builds. Other PRs compare each platform’s Expo fingerprint unless CI tooling changed. On `main`, only verified documentation and allowlisted web deployment changes skip native jobs. Uncertain classifications and other events run both platforms.
 - **Superseded runs.** A newer push to the same PR cancels the older run. `main`, merge-queue and scheduled runs are never cancelled.
-- **Runner capacity.** Free `macos-26` (arm64) runners are sometimes short of capacity: the iOS job can wait 5–15 minutes, and GitHub may cancel it before it starts ("not acquired by Runner"). `ci-rerun-unacquired.yml` then reruns the run's failed and cancelled jobs, at most twice per run (D35). It runs from `main` on `workflow_run`, uses only the Actions API, and ignores jobs that started and runs that a newer push superseded.
-- **Native caches.** Only successful builds on pushes to `main` save entries on a primary key miss. PRs can restore them. Android keys ccache and Gradle state by the Expo Android fingerprint, runner platform, JDK major version, Gradle, Android Gradle Plugin and Kotlin versions. Gradle runs parallel tasks and reuses cacheable outputs in `~/.gradle/caches`. Compare compiler hits and Gradle task reuse across builds using the [Android rebuild example](../testing/android-upgrade-review.md#why-the-android-rebuild-was-faster). iOS keys compiler objects by architecture, Xcode build and generated Podfile.lock. Downloads can fall back to an earlier lockfile’s React Native and CocoaPods cache. Both platforms print ccache statistics and upload diagnostic logs for seven days.
-- **Timing.** Compare the same event and architecture coverage. Measure from the first job step to job completion to exclude queueing. Report Xcode and Gradle times separately from setup and cache transfers.
-- **Architecture coverage.** PRs build Android for `arm64-v8a` and the iOS simulator for `arm64` with indexing disabled. Other events retain all four Android ABIs and the default Release simulator architectures. Both jobs still build Release on PRs.
 
 `codeql.yml` runs JavaScript/TypeScript and Actions analysis. (It would be skipped on a private fork unless the repository variable `ENABLE_CODEQL` is `true`.)
 

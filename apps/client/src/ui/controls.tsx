@@ -1,16 +1,13 @@
 import type { ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, minTouch, space } from './theme';
 
-const webFocusStyle =
-  Platform.OS === 'web'
-    ? ({
-        outlineWidth: 2,
-        outlineColor: colors.focusRing,
-        outlineStyle: 'solid',
-        outlineOffset: 2,
-      } as const)
-    : undefined;
+const webFocusStyle = {
+  outlineWidth: 2,
+  outlineColor: colors.focusRing,
+  outlineStyle: 'solid',
+  outlineOffset: 2,
+} as const;
 
 interface ButtonProps {
   label: string;

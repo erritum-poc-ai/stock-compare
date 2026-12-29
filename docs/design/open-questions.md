@@ -53,6 +53,7 @@ Never rewrite an accepted decision; add a new row that supersedes it.
 | D37 | 2026-12-25 | Extend D28 on `main` only: skip native jobs for pushes whose entire verified change range is documentation or allowlisted web deployment files. Keep full builds on ambiguous ranges, shared or native source and tooling changes on `main`, and scheduled, manual, and merge-queue runs. See [ADR 0006](../adr/0006-skip-native-builds-on-web-only-main.md). | Avoid native runner queues and compilation after web-only merges like #72 without skipping builds that produce changed mobile artifacts. Web-only commits do not publish fresh mobile artifacts. | Proposed | Owner |
 | D38 | 2026-12-27 | Use RBA FXRUSD before ECB coverage for USD to AUD conversions. See [ADR 0007](../adr/0007-historical-aud.md). | Align AUD Max with USD Max where historical prices are available. | Accepted | Owner |
 | D39 | 2026-12-27 | Extend pre-ECB cross rates, support benchmark ETFs, rebase chart ranges locally and explain reinvested distributions. See [ADR 0008](../adr/0008-comparison-tools.md). | Compare over consistent periods and show the sources of growth. | Accepted | Owner |
+| D40 | 2026-12-29 | Retire Android and iOS targets. Keep the web client and API. See [ADR 0009](../adr/0009-web-only.md). | Match supported platforms and CI to the owner’s web-only scope. | Accepted | Owner |
 
 ## Open questions
 

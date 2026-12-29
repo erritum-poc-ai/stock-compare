@@ -1,5 +1,7 @@
 # Reviewing iOS dependency changes
 
+> Historical record. Android and iOS builds have been retired.
+
 Run the frozen install and both native jobs after changing a package patch. Review the full Release simulator log, including CocoaPods installation, the nested ExpoModulesJSI build, Swift and Clang diagnostics, the linker and Hermes. Compiler excerpts can repeat a diagnostic. A green check alone cannot establish a clean log.
 
 ## Framework headers

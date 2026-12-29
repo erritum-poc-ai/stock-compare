@@ -2,9 +2,6 @@ packages:
   - apps/*
   - packages/*
 
-# Keep patch_hash= out of native paths. Android Prefab parses "=" as an option separator.
-virtualStoreDirMaxLength: 50
-
 allowBuilds:
   esbuild: true
 
@@ -45,22 +42,6 @@ minimumReleaseAgeExclude:
   - expo-modules-autolinking@58.1.1
 
 patchedDependencies:
-  '@expo/dom-webview@58.0.2': 'patches/@expo__dom-webview@58.0.2.patch'
-  '@expo/log-box@58.0.16': 'patches/@expo__log-box@58.0.16.patch'
-  '@react-native/gradle-plugin@0.88.2': 'patches/@react-native__gradle-plugin@0.88.2.patch'
-  'expo-constants@58.0.16': 'patches/expo-constants@58.0.16.patch'
-  'expo-file-system@58.0.18': 'patches/expo-file-system@58.0.18.patch'
-  'expo-modules-autolinking@58.1.1': 'patches/expo-modules-autolinking@58.1.1.patch'
-  'expo-modules-core@58.2.4': 'patches/expo-modules-core@58.2.4.patch'
   'expo@58.1.5': 'patches/expo@58.1.5.patch'
-  'react-native-gesture-handler@3.5.2': 'patches/react-native-gesture-handler@3.5.2.patch'
-  'react-native-reanimated@4.7.1': 'patches/react-native-reanimated@4.7.1.patch'
-  'react-native-safe-area-context@5.11.1': 'patches/react-native-safe-area-context@5.11.1.patch'
-  'react-native-screens@4.31.0': 'patches/react-native-screens@4.31.0.patch'
-  'react-native-svg@15.16.0': 'patches/react-native-svg@15.16.0.patch'
   'expo-router@58.1.2': 'patches/expo-router@58.1.2.patch'
-  'expo-modules-jsi@58.0.24': 'patches/expo-modules-jsi@58.0.24.patch'
-  'react-native-worklets@0.13.3': 'patches/react-native-worklets@0.13.3.patch'
   'expo-asset@58.0.21': 'patches/expo-asset@58.0.21.patch'
-  'react-native@0.88.2': 'patches/react-native@0.88.2.patch'
-  'expo-glass-effect@58.0.6': 'patches/expo-glass-effect@58.0.6.patch'

@@ -17,7 +17,6 @@ on:
       - 'apps/client/app.json'
       - 'apps/client/package.json'
       - 'apps/client/tsconfig.json'
-      - 'apps/client/plugins/**'
       - 'apps/client/src/**'
       - 'packages/core/package.json'
       - 'packages/core/src/**'

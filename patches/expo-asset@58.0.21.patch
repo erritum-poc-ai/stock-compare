@@ -1,12 +1,3 @@
-diff --git a/ios/AssetModule.swift b/ios/AssetModule.swift
---- a/ios/AssetModule.swift
-+++ b/ios/AssetModule.swift
-@@ -4 +4 @@
--internal final class UnableToDownloadAssetException: GenericException<URL> {
-+internal final class UnableToDownloadAssetException: GenericException<URL>, @unchecked Sendable {
-@@ -10 +10 @@
--internal final class UnableToSaveAssetToDirectoryException: GenericException<URL> {
-+internal final class UnableToSaveAssetToDirectoryException: GenericException<URL>, @unchecked Sendable {
 diff --git a/build/ImageAssets.js b/build/ImageAssets.js
 --- a/build/ImageAssets.js
 +++ b/build/ImageAssets.js

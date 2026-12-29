@@ -8,7 +8,7 @@
 | Status | Draft for review |
 | Revision | 1.1 |
 | Reviewers | Product owner, engineering, data/licensing, accessibility and security (to assign) |
-| Applies to | Web, Android, iOS, and the market-data API |
+| Applies to | Web and the market-data API |
 
 This is a Google-inspired design doc, not an official Google or company document. It does not imply affiliation with Google, any exchange, or a data provider. **Owner:** Product. **Audience:** reviewers and contributors deciding what to build and how to verify it.
 
@@ -29,7 +29,7 @@ This is an analysis tool. It does not place trades, recommend investments, forec
 | F5 | Provide a text summary and equivalent observation table on all platforms. Export the plotted rows with provenance to rights-cleared CSV. Add image export only if reliability and rights are verified. |
 | F6 | Share a versioned URL containing series, range, and options, not personal data, prices, or credentials. |
 | F7 | Display loading, empty, stale, partial, and failure states, with attribution and an analysis-only notice. |
-| F8 | Run the same core journey on web, Android, and iOS. |
+| F8 | Support the core journey in desktop and mobile browsers. |
 
 ### Non-functional targets, not claims
 
@@ -42,7 +42,7 @@ This is an analysis tool. It does not place trades, recommend investments, forec
 
 ```mermaid
 flowchart LR
-  User --> Expo[Expo client: iOS / Android / web]
+  User --> Expo[Expo web client]
   Expo --> API[Single TypeScript HTTP API]
   API --> Provider[Provider adapters: equity and FX]
   API --> Store[(Entitled last-good snapshots)]
