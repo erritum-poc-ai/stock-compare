@@ -57,8 +57,23 @@ jobs:
             exit 0
           fi
 
+          # Only ordinary package updates qualify. Require owner review of
+          # exact workflow, Docker, bootstrap and action revisions.
+          files=$(gh api --paginate --slurp "repos/$REPOSITORY/pulls/$number/files?per_page=100")
+          count=$(gh api "repos/$REPOSITORY/pulls/$number" --jq .changed_files)
+          if ! jq -e --argjson count "$count" '
+            add | length == $count and $count > 0 and
+            all(.[]; .status == "modified" and
+              (.filename == "pnpm-lock.yaml" or .filename == "apps/api/package.json" or
+               .filename == "apps/client/package.json" or .filename == "packages/core/package.json"))
+          ' <<< "$files" >/dev/null; then
+            echo "Changed files require manual review."
+            exit 0
+          fi
+
           commits=$(gh api "repos/$REPOSITORY/pulls/$number/commits")
-          if [ "$(jq 'length' <<< "$commits")" != "1" ] ||
+          if [ "$(jq -r '.[0].sha' <<< "$commits")" != "$HEAD_SHA" ] ||
+             [ "$(jq 'length' <<< "$commits")" != "1" ] ||
              [ "$(jq -r '.[0].author.login' <<< "$commits")" != "dependabot[bot]" ] ||
              [ "$(jq -r '.[0].commit.verification.verified' <<< "$commits")" != "true" ]; then
             echo "PR #$number does not contain exactly one verified Dependabot commit; skipping."
@@ -96,5 +111,5 @@ jobs:
             esac
           done <<< "$updates"
 
-          gh pr merge --auto --squash "$number" --repo "$REPOSITORY"
+          gh pr merge --auto --match-head-commit "$HEAD_SHA" --squash "$number" --repo "$REPOSITORY"
           echo "Auto-merge queued for PR #$number."
