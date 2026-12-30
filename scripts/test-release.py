@@ -1,5 +1,4 @@
 """Exercise the checked-in policy against synthetic workflow inputs on Linux CI."""
-import json
 import os
 from pathlib import Path
 import runpy
@@ -16,14 +15,9 @@ for ref in ("FRONTEND", "NODE"):
     raise AssertionError("mutable input accepted")
 
 workflows = Path(".github/workflows")
-auto = (workflows / "dependabot-auto-merge.yml").read_text()
-guard = auto[auto.index("if ! jq"):auto.index("commits=$(gh")]
-for filename, accepted in (("pnpm-lock.yaml", True), ("apps/api/Dockerfile", False),
-                           (".github/workflows/ci.yml", False), ("scripts/setup.sh", False)):
-    result = subprocess.check_output(
-        ["bash", "-ec", guard + "echo eligible"], text=True,
-        env=dict(os.environ, count="1", files=json.dumps([[dict(filename=filename, status="modified")]])))
-    assert ("eligible" in result) == accepted
+assert not (workflows / "dependabot-auto-merge.yml").exists()
+for workflow in workflows.glob("*.yml"):
+    assert "gh pr merge --auto" not in workflow.read_text()
 
 publish = (workflows / "publish-ghcr-images.yml").read_text()
 check = next(line for line in publish.splitlines() if "git ls-remote" in line)

@@ -36,7 +36,7 @@ function syntheticPrices(): PriceSource & { calls: string[] } {
 const post = (app: ReturnType<typeof createApp>, body: unknown) =>
   app.request('/v1/comparisons', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'X-Stock-Compare': '1' },
     body: JSON.stringify(body),
   });
 
@@ -320,4 +320,26 @@ it('shares comparison admission across routers before charging calls and release
   reject(new Error('synthetic failure'));
   await Promise.all(pending);
   expect((await post(createApp({ prices: syntheticPrices() }), body)).status).toBe(200);
+});
+
+it('checks origin, marker and media type before consuming provider quota', async () => {
+  const prices = syntheticPrices();
+  const budget = new RequestBudget({ perHour: 45, perDay: 950 });
+  const initial = budget.snapshot();
+  const origin = 'http://localhost:8081';
+  const app = createApp({ prices, budget, corsOrigins: [origin] });
+  const headers = { 'Content-Type': 'application/json', 'X-Stock-Compare': '1', Origin: origin };
+  const send = (h: Record<string, string>) =>
+    app.request('/v1/comparisons', { method: 'POST', headers: h, body: JSON.stringify(body) });
+  for (const h of [
+    { ...headers, Origin: 'https://example.org' },
+    { ...headers, Origin: 'null' },
+    { ...headers, 'Content-Type': 'text/plain' },
+    { ...headers, 'X-Stock-Compare': '' },
+  ]) {
+    expect((await send(h)).status).toBe(400);
+  }
+  expect(prices.calls).toEqual([]);
+  expect(budget.snapshot()).toEqual(initial);
+  expect((await send(headers)).status).toBe(200);
 });

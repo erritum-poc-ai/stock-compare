@@ -8,6 +8,11 @@ map "${PUBLIC_PREVIEW}:$request_method:$uri" $preview_proxy_denied {
   ~^on:(GET|HEAD):/v1/listings/[^/]+$ 0;
 }
 
+map $http_sec_fetch_site $forward_origin {
+  default $http_origin;
+  same-origin "";
+}
+
 server {
   listen 8080;
   server_name _;
@@ -45,6 +50,7 @@ server {
     proxy_set_header Host $proxy_host;
     proxy_set_header Connection "";
     proxy_set_header Cookie "";
+    proxy_set_header Origin $forward_origin;
     proxy_ssl_server_name on;
     proxy_ssl_verify on;
     proxy_ssl_verify_depth 4;

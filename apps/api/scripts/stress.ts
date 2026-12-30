@@ -26,7 +26,7 @@ type Fixture = Awaited<ReturnType<typeof startFixture>>;
 async function compare(fixture: Fixture, body = small) {
   const response = await fetch(`${fixture.url}/v1/comparisons`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'X-Stock-Compare': '1' },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(20_000),
   });
