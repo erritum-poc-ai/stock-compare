@@ -122,7 +122,7 @@ export function createApp(options: AppOptions = {}) {
       cors({
         origin: [...options.corsOrigins],
         allowMethods: ['GET', 'POST'],
-        allowHeaders: ['Content-Type'],
+        allowHeaders: ['Content-Type', 'X-Stock-Compare'],
         exposeHeaders: ['X-Request-Id', 'Retry-After'],
         maxAge: 600,
       }),
@@ -185,6 +185,18 @@ export function createApp(options: AppOptions = {}) {
 
   app.post(
     '/v1/comparisons',
+    async (context, next) => {
+      const origin = context.req.header('Origin');
+      const content = context.req.header('Content-Type')?.split(';')[0].trim().toLowerCase();
+      if (
+        (origin !== undefined && !options.corsOrigins?.includes(origin)) ||
+        content !== 'application/json' ||
+        context.req.header('X-Stock-Compare') !== '1'
+      ) {
+        return fail(context, 400, { code: 'invalid_request', fields: ['(headers)'] });
+      }
+      await next();
+    },
     bodyLimit({
       maxSize: 4096,
       onError: (context) =>

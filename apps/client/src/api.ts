@@ -105,7 +105,7 @@ export function compare(
     comparisonResponseSchema,
     {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-Stock-Compare': '1' },
       body: JSON.stringify(request),
     },
     signal,

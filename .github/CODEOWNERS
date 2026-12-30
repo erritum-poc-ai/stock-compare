@@ -1,0 +1,8 @@
+# Manual dependency and publishing review.
+**/package.json @erritum
+/pnpm-lock.yaml @erritum
+/pnpm-workspace.yaml @erritum
+/patches/ @erritum
+/.github/ @erritum
+**/Dockerfile @erritum
+/scripts/ @erritum

@@ -58,7 +58,7 @@ try {
 
   const response = await get('/v1/comparisons', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'X-Stock-Compare': '1' },
     body: JSON.stringify(request),
   });
   assert.equal(response.status, 200);
