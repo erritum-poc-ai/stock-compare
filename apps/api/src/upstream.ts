@@ -36,7 +36,37 @@ export async function getText(fetchImpl: Fetch, request: UpstreamRequest) {
   return bytes === undefined ? undefined : new TextDecoder().decode(bytes);
 }
 
-export async function getBytes(fetchImpl: Fetch, request: UpstreamRequest) {
+// Reserve decoded body capacity before dispatch, including during retries
+// by callers. Leave room for parsed objects, comparisons and runtime overhead.
+let providers = 0;
+let reserved = 0;
+export async function getBytes(
+  fetchImpl: Fetch,
+  request: UpstreamRequest,
+  consume?: (chunk: Uint8Array) => void,
+) {
+  const limit = request.maxBytes;
+  if (
+    !Number.isSafeInteger(limit) ||
+    limit <= 0 ||
+    providers >= 16 ||
+    reserved + limit > 48 * 1024 * 1024
+  )
+    throw new UpstreamError(request.source, 'too_large');
+  providers++;
+  reserved += limit;
+  try {
+    return await receive(fetchImpl, request, consume);
+  } finally {
+    providers--;
+    reserved -= limit;
+  }
+}
+async function receive(
+  fetchImpl: Fetch,
+  request: UpstreamRequest,
+  consume?: (chunk: Uint8Array) => void,
+) {
   const { source, url } = request;
   if (url.origin !== request.allowedOrigin) throw new UpstreamError(source, 'invalid');
 
@@ -61,7 +91,7 @@ export async function getBytes(fetchImpl: Fetch, request: UpstreamRequest) {
     throw new UpstreamError(source, 'status', response.status);
   }
   try {
-    return await readCapped(response, request.maxBytes, source);
+    return await readCapped(response, request.maxBytes, source, consume);
   } catch (error) {
     if (error instanceof UpstreamError) throw error;
     const timedOut = error instanceof DOMException && error.name === 'TimeoutError';
@@ -69,7 +99,12 @@ export async function getBytes(fetchImpl: Fetch, request: UpstreamRequest) {
   }
 }
 
-async function readCapped(response: Response, maxBytes: number, source: UpstreamError['source']) {
+async function readCapped(
+  response: Response,
+  maxBytes: number,
+  source: UpstreamError['source'],
+  consume?: (chunk: Uint8Array) => void,
+) {
   const declared = Number(response.headers.get('Content-Length') ?? '0');
   if (declared > maxBytes) {
     await response.body?.cancel();
@@ -77,7 +112,7 @@ async function readCapped(response: Response, maxBytes: number, source: Upstream
   }
   const reader = response.body?.getReader();
   if (!reader) return Buffer.alloc(0);
-  const chunks: Uint8Array[] = [];
+  const buffer = Buffer.alloc(consume ? 0 : maxBytes);
   let size = 0;
   for (;;) {
     const { done, value } = await reader.read();
@@ -87,7 +122,14 @@ async function readCapped(response: Response, maxBytes: number, source: Upstream
       await reader.cancel();
       throw new UpstreamError(source, 'too_large');
     }
-    chunks.push(value);
+    if (consume) {
+      try {
+        consume(value);
+      } catch (error) {
+        await reader.cancel();
+        throw error;
+      }
+    } else buffer.set(value, size - value.byteLength);
   }
-  return Buffer.concat(chunks);
+  return buffer.subarray(0, size);
 }

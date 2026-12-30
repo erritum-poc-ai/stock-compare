@@ -4,7 +4,7 @@ import { RequestBudget } from './budget.ts';
 import { loadConfig } from './config.ts';
 import { createEcbSource, parseEcbCsv } from './ecb.ts';
 import { createTiingoSource } from './tiingo.ts';
-import { type Fetch, UpstreamError } from './upstream.ts';
+import { type Fetch, getBytes, UpstreamError } from './upstream.ts';
 
 const token = 'a'.repeat(40);
 
@@ -155,4 +155,45 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ TIINGO_HOURLY_BUDGET: '60' })).toThrow(/TIINGO_HOURLY_BUDGET/);
     expect(() => loadConfig({ CORS_ALLOWED_ORIGINS: 'http://a.example/path' })).toThrow();
   });
+});
+it('rejects invalid ECB dates, duplicates, descending rows and oversized records', () => {
+  const header = 'CURRENCY,TIME_PERIOD,OBS_VALUE\n';
+  for (const lines of [
+    'USD,2024-01-01,1\nUSD,2024-01-01,1',
+    'USD,2024-01-02,1\nUSD,2024-01-01,1',
+    'USD,2024-01-03,1',
+    'x'.repeat(1025),
+  ]) {
+    expect(() => parseEcbCsv(header + lines, new Set(['USD']), '2024-01-01', '2024-01-02')).toThrow(
+      UpstreamError,
+    );
+  }
+});
+it('bounds process-wide provider concurrency and reserved capacity', async () => {
+  for (const [count, maxBytes] of [
+    [8, 6 * 1024 * 1024],
+    [16, 1024],
+  ]) {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const client = vi.fn<Fetch>(async () => {
+      await gate;
+      return new Response(new Uint8Array(maxBytes));
+    });
+    const request = {
+      url: new URL('https://example.org'),
+      allowedOrigin: 'https://example.org',
+      headers: {},
+      source: 'tiingo' as const,
+      timeoutMs: 20000,
+      maxBytes,
+    };
+    const pending = Array.from({ length: count }, () => getBytes(client, request));
+    await expect(getBytes(client, request)).rejects.toMatchObject({ reason: 'too_large' });
+    expect(client).toHaveBeenCalledTimes(count);
+    release();
+    for (const bytes of await Promise.all(pending)) expect(bytes?.length).toBe(maxBytes);
+  }
 });
