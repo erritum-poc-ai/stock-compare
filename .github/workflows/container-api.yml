@@ -69,10 +69,21 @@ jobs:
           curl --silent --fail "http://127.0.0.1:3000/v1/listings?q=nvda" | jq --exit-status '.listings | any(.id == "XNAS:NVDA")' > /dev/null
           echo "PASS: /v1/listings?q=nvda"
 
+          payload='{"listingIds":["XNAS:AAPL","XNAS:NVDA"],"from":"2026-12-07","to":"2026-12-11","mode":"common-start","currency":"USD"}'
+          unmarked_status=$(curl --silent --output "$RUNNER_TEMP/cmp.json" --write-out '%{http_code}' \
+            --request POST \
+            --header 'Content-Type: application/json' \
+            --data "$payload" \
+            http://127.0.0.1:3000/v1/comparisons)
+          test "$unmarked_status" = "400"
+          jq --exit-status '.code == "invalid_request" and .fields == ["(headers)"]' "$RUNNER_TEMP/cmp.json" > /dev/null
+          echo "PASS: /v1/comparisons rejects requests without the comparison header"
+
           cmp_status=$(curl --silent --output "$RUNNER_TEMP/cmp.json" --write-out '%{http_code}' \
             --request POST \
             --header 'Content-Type: application/json' \
-            --data '{"listingIds":["XNAS:AAPL","XNAS:NVDA"],"from":"2026-12-07","to":"2026-12-11","mode":"common-start","currency":"USD"}' \
+            --header 'X-Stock-Compare: 1' \
+            --data "$payload" \
             http://127.0.0.1:3000/v1/comparisons)
           if [ "$cmp_status" != "503" ]; then
             echo "Expected 503 from /v1/comparisons, got $cmp_status"
