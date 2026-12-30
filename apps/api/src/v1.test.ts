@@ -311,7 +311,7 @@ it('shares comparison admission across routers before charging calls and release
   });
   const prices = { adjustedCloses: vi.fn(() => block) };
   const budget = new RequestBudget({ perHour: 45, perDay: 950 });
-  const apps = [createApp({ prices, budget }), createApp({ prices, budget })];
+  const apps = Array.from({ length: 12 }, () => createApp({ prices, budget }));
   const pending = apps.map((app) => Promise.resolve(post(app, body)));
   await vi.waitFor(() => expect(prices.adjustedCloses).toHaveBeenCalledTimes(4));
   const before = budget.snapshot();

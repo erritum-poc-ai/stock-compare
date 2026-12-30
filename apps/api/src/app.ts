@@ -57,6 +57,32 @@ const upstreamConcurrency = 3;
 // Shared by every router in this process. Admit before charging the hourly budget.
 let comparisons = 0;
 const comparisonLimit = 2;
+const waiting = new Set<() => void>();
+function admit(): boolean | Promise<boolean> {
+  if (comparisons < comparisonLimit) {
+    comparisons++;
+    return true;
+  }
+  if (waiting.size >= 10) return false;
+  return new Promise<boolean>((resolve) => {
+    const start = () => {
+      clearTimeout(timer);
+      resolve(true);
+    };
+    const timer = setTimeout(() => {
+      waiting.delete(start);
+      resolve(false);
+    }, 15000);
+    waiting.add(start);
+  });
+}
+function release() {
+  const next = waiting.values().next().value;
+  if (next) {
+    waiting.delete(next);
+    next();
+  } else comparisons--;
+}
 
 const attribution = {
   tiingo: { text: 'Data sourced by Tiingo', url: 'https://www.tiingo.com' },
@@ -191,11 +217,11 @@ export function createApp(options: AppOptions = {}) {
       }
 
       // One Tiingo request per listing; refuse before any upstream call (D21).
-      if (comparisons >= comparisonLimit) {
+      if (!(await admit())) {
         context.header('Retry-After', '2');
         return fail(context, 503, { code: 'upstream_unavailable', budget: budget.snapshot() });
       }
-      comparisons++;
+
       try {
         const reservation = budget.reserve(entries.length);
         if (!reservation.ok) {
@@ -247,7 +273,7 @@ export function createApp(options: AppOptions = {}) {
           return fail(context, 503, { code: 'upstream_unavailable', budget: budget.snapshot() });
         }
       } finally {
-        comparisons--;
+        release();
       }
     },
   );
