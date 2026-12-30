@@ -54,6 +54,9 @@ type Env = { Variables: { requestId: string } };
 
 /** Concurrent upstream requests per comparison. */
 const upstreamConcurrency = 3;
+// Shared by every router in this process. Admit before charging the hourly budget.
+let comparisons = 0;
+const comparisonLimit = 2;
 
 const attribution = {
   tiingo: { text: 'Data sourced by Tiingo', url: 'https://www.tiingo.com' },
@@ -188,54 +191,63 @@ export function createApp(options: AppOptions = {}) {
       }
 
       // One Tiingo request per listing; refuse before any upstream call (D21).
-      const reservation = budget.reserve(entries.length);
-      if (!reservation.ok) {
-        context.header('Retry-After', String(reservation.retryAfterSeconds));
-        return fail(context, 429, {
-          code: 'provider_budget_exhausted',
-          budget: reservation.budget,
-          requiredRequests: entries.length,
-        });
-      }
-
-      const retrievedAt = now().toISOString();
-      try {
-        const [observations, euroRates, australianRates] = await Promise.all([
-          mapLimit(entries, upstreamConcurrency, (entry) =>
-            prices.adjustedCloses(entry.tiingoTicker, request.from, request.to),
-          ),
-          request.currency === 'USD' || !fx
-            ? Promise.resolve([])
-            : fx.euroRates(['USD', request.currency], request.from, request.to),
-          supportsRba(request.currency) &&
-          request.from < ecbStartFor(request.currency) &&
-          options.rba
-            ? options.rba.rates(request.from, request.to, request.currency)
-            : Promise.resolve([]),
-        ]);
-        const result = buildComparison(
-          request,
-          entries.map((entry, i) => ({
-            listing: entry.listing,
-            observations: observations[i] ?? [],
-          })),
-          usEquityCalendar,
-          [...euroRates, ...australianRates],
-        );
-        const provenance: ComparisonResponse['provenance'] = [
-          { source: 'tiingo', retrievedAt, attribution: attribution.tiingo },
-        ];
-        if (australianRates.length > 0)
-          provenance.push({ source: 'rba', retrievedAt, attribution: attribution.rba });
-        if (request.currency !== 'USD' && request.to >= ecbStartFor(request.currency)) {
-          provenance.push({ source: 'ecb', retrievedAt, attribution: attribution.ecb });
-        }
-        return context.json(
-          comparisonResponseSchema.parse({ ...result, provenance, budget: budget.snapshot() }),
-        );
-      } catch {
-        // Upstream detail stays out of the response and the logs (A2).
+      if (comparisons >= comparisonLimit) {
+        context.header('Retry-After', '2');
         return fail(context, 503, { code: 'upstream_unavailable', budget: budget.snapshot() });
+      }
+      comparisons++;
+      try {
+        const reservation = budget.reserve(entries.length);
+        if (!reservation.ok) {
+          context.header('Retry-After', String(reservation.retryAfterSeconds));
+          return fail(context, 429, {
+            code: 'provider_budget_exhausted',
+            budget: reservation.budget,
+            requiredRequests: entries.length,
+          });
+        }
+
+        const retrievedAt = now().toISOString();
+        try {
+          const [observations, euroRates, australianRates] = await Promise.all([
+            mapLimit(entries, upstreamConcurrency, (entry) =>
+              prices.adjustedCloses(entry.tiingoTicker, request.from, request.to),
+            ),
+            request.currency === 'USD' || !fx
+              ? Promise.resolve([])
+              : fx.euroRates(['USD', request.currency], request.from, request.to),
+            supportsRba(request.currency) &&
+            request.from < ecbStartFor(request.currency) &&
+            options.rba
+              ? options.rba.rates(request.from, request.to, request.currency)
+              : Promise.resolve([]),
+          ]);
+          const result = buildComparison(
+            request,
+            entries.map((entry, i) => ({
+              listing: entry.listing,
+              observations: observations[i] ?? [],
+            })),
+            usEquityCalendar,
+            [...euroRates, ...australianRates],
+          );
+          const provenance: ComparisonResponse['provenance'] = [
+            { source: 'tiingo', retrievedAt, attribution: attribution.tiingo },
+          ];
+          if (australianRates.length > 0)
+            provenance.push({ source: 'rba', retrievedAt, attribution: attribution.rba });
+          if (request.currency !== 'USD' && request.to >= ecbStartFor(request.currency)) {
+            provenance.push({ source: 'ecb', retrievedAt, attribution: attribution.ecb });
+          }
+          return context.json(
+            comparisonResponseSchema.parse({ ...result, provenance, budget: budget.snapshot() }),
+          );
+        } catch {
+          // Upstream detail stays out of the response and the logs (A2).
+          return fail(context, 503, { code: 'upstream_unavailable', budget: budget.snapshot() });
+        }
+      } finally {
+        comparisons--;
       }
     },
   );

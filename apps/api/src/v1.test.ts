@@ -304,3 +304,20 @@ describe('AUD Max', () => {
     ]);
   });
 });
+it('shares comparison admission across routers before charging calls and releases on failure', async () => {
+  let reject!: (reason: Error) => void;
+  const block = new Promise<never>((_, fail) => {
+    reject = fail;
+  });
+  const prices = { adjustedCloses: vi.fn(() => block) };
+  const budget = new RequestBudget({ perHour: 45, perDay: 950 });
+  const apps = [createApp({ prices, budget }), createApp({ prices, budget })];
+  const pending = apps.map((app) => Promise.resolve(post(app, body)));
+  await vi.waitFor(() => expect(prices.adjustedCloses).toHaveBeenCalledTimes(4));
+  const before = budget.snapshot();
+  expect((await post(createApp({ prices, budget }), body)).status).toBe(503);
+  expect(budget.snapshot()).toEqual(before);
+  reject(new Error('synthetic failure'));
+  await Promise.all(pending);
+  expect((await post(createApp({ prices: syntheticPrices() }), body)).status).toBe(200);
+});

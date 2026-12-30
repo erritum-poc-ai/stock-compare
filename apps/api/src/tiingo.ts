@@ -45,12 +45,15 @@ export function createTiingoSource(token: string, fetchImpl: Fetch = fetch): Pri
         headers: { Authorization: `Token ${token}`, Accept: 'application/json' },
         allowedOrigin: origin,
         timeoutMs: 20_000,
-        maxBytes: 16 * 1024 * 1024,
+        maxBytes: 6 * 1024 * 1024,
       });
 
       let rows: z.infer<typeof pricesSchema>;
       try {
-        rows = pricesSchema.parse(JSON.parse(text ?? '[]'));
+        const raw: unknown = JSON.parse(text ?? '[]');
+        if (!Array.isArray(raw) || raw.length > 20_000)
+          throw new UpstreamError('tiingo', 'invalid');
+        rows = pricesSchema.parse(raw);
       } catch {
         throw new UpstreamError('tiingo', 'invalid');
       }

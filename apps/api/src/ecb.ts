@@ -1,6 +1,6 @@
-import { addDays, type CivilDate } from '@stock-compare/core/dates';
+import { addDays, civilDateSchema, daysBetween, type CivilDate } from '@stock-compare/core/dates';
 import { type EuroReferenceRate, firstEcbDate, maxCarryDays } from '@stock-compare/core/fx';
-import { type Fetch, getText, UpstreamError } from './upstream.ts';
+import { type Fetch, getBytes, UpstreamError } from './upstream.ts';
 
 const origin = 'https://data-api.ecb.europa.eu';
 // The ECB can time out on a single multi-decade query. Bound each request to
@@ -66,40 +66,93 @@ async function fetchRates(
     format: 'csvdata',
     detail: 'dataonly',
   }).toString();
-  const text = await getText(fetchImpl, {
-    source: 'ecb',
-    url,
-    headers: { Accept: 'text/csv' },
-    allowedOrigin: origin,
-    timeoutMs: 20_000,
-    maxBytes: 32 * 1024 * 1024,
-    // The ECB API answers 404 when the range has no observations.
-    emptyStatuses: [404],
-  });
-  return text === undefined ? [] : parseEcbCsv(text, currencies);
+  const parser = csvParser(currencies, from, to);
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  const text = await getBytes(
+    fetchImpl,
+    {
+      source: 'ecb',
+      url,
+      headers: { Accept: 'text/csv' },
+      allowedOrigin: origin,
+      timeoutMs: 20_000,
+      maxBytes: 1024 + parser.limit * 256,
+      // The ECB API answers 404 when the range has no observations.
+      emptyStatuses: [404],
+    },
+    (chunk) => parser.write(decoder.decode(chunk, { stream: true })),
+  );
+  if (text === undefined) return [];
+  parser.write(decoder.decode());
+  return parser.finish();
 }
 
-/** Parses `detail=dataonly` CSV, whose fields contain no quotes or commas. */
-export function parseEcbCsv(text: string, currencies: ReadonlySet<string>): EuroReferenceRate[] {
-  const [header, ...lines] = text.trim().split(/\r?\n/);
-  const columns = header?.split(',') ?? [];
-  const currency = columns.indexOf('CURRENCY');
-  const date = columns.indexOf('TIME_PERIOD');
-  const value = columns.indexOf('OBS_VALUE');
-  if (currency < 0 || date < 0 || value < 0) throw new UpstreamError('ecb', 'invalid');
+export function parseEcbCsv(
+  text: string,
+  currencies: ReadonlySet<string>,
+  from = '1999-01-04',
+  to = '9999-12-31',
+) {
+  const parser = csvParser(currencies, from, to);
+  parser.write(text);
+  return parser.finish();
+}
 
+function csvParser(currencies: ReadonlySet<string>, from: CivilDate, to: CivilDate) {
+  const limit = currencies.size * Math.min(daysPerRequest, daysBetween(from, to) + 1);
   const rates: EuroReferenceRate[] = [];
-  for (const line of lines) {
-    const fields = line.split(',');
-    const code = fields[currency] ?? '';
-    const day = fields[date] ?? '';
-    const unitsPerEuro = Number(fields[value]);
-    if (!currencies.has(code) || !/^\d{4}-\d{2}-\d{2}$/.test(day)) {
-      throw new UpstreamError('ecb', 'invalid');
+  const last = new Map<string, string>();
+  let currency = -1,
+    date = -1,
+    value = -1,
+    rows = 0,
+    pending = '';
+  function invalid(): never {
+    throw new UpstreamError('ecb', 'invalid');
+  }
+  function accept(line: string) {
+    if (line.length > 1024) invalid();
+    const fields = line.trimEnd().split(',');
+    if (currency < 0) {
+      currency = fields.indexOf('CURRENCY');
+      date = fields.indexOf('TIME_PERIOD');
+      value = fields.indexOf('OBS_VALUE');
+      if (currency < 0 || date < 0 || value < 0) invalid();
+      return;
     }
-    // Blank or NaN observations mean "not published", which stays a gap.
+    if (++rows > limit) invalid();
+    const code = fields[currency] ?? '',
+      day = fields[date] ?? '';
+    if (
+      !currencies.has(code) ||
+      day < from ||
+      day > to ||
+      day <= (last.get(code) ?? '') ||
+      !civilDateSchema.safeParse(day).success
+    )
+      invalid();
+    last.set(code, day);
+    const unitsPerEuro = Number(fields[value]);
     if (Number.isFinite(unitsPerEuro) && unitsPerEuro > 0)
       rates.push({ currency: code, date: day, unitsPerEuro });
   }
-  return rates;
+  return {
+    limit,
+    write(chunk: string) {
+      let start = 0;
+      for (let end = chunk.indexOf('\n'); end !== -1; end = chunk.indexOf('\n', start)) {
+        if (pending.length + end - start > 1024) invalid();
+        accept(pending + chunk.slice(start, end));
+        pending = '';
+        start = end + 1;
+      }
+      if (pending.length + chunk.length - start > 1024) invalid();
+      pending += chunk.slice(start);
+    },
+    finish() {
+      if (pending) accept(pending);
+      if (currency < 0) invalid();
+      return rates;
+    },
+  };
 }
