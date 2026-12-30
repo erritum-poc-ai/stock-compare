@@ -43,7 +43,7 @@ From this directory, run `python3 review_vault.py` with Azure CLI signed into th
 | `tenant_id`, `subscription_id`, `auth_client_id` (sensitive) | Set privately |
 | `tiingo_secret_enabled` | `false` until Stage 2 secret & role are in place |
 
-Image digests (`api_image`, `web_image`) live in [`images.auto.tfvars.json`](./images.auto.tfvars.json). Whenever app/core code merges to `main`, `publish-ghcr-images.yml` builds changed images, pushes the updated digests to `chore/update-ghcr-digests`, and posts a one-click PR link in the job summary (keeps the org's Actions PR-creation ban intact, zero HCP tokens in GitHub). Keep `api_image` and `web_image` unset as HCP workspace variables so the tracked file stays authoritative.
+Image digests (`api_image`, `web_image`) live in [`images.auto.tfvars.json`](./images.auto.tfvars.json). Whenever app/core code merges to `main`, `publish-ghcr-images.yml` builds changed images, pushes the updated digests to `chore/update-ghcr-digests-<source-sha>`, and posts a one-click PR link in the job summary (keeps the org's Actions PR-creation ban intact, zero HCP tokens in GitHub). Keep `api_image` and `web_image` unset as HCP workspace variables so the tracked file stays authoritative.
 
 ## Offline checks
 
@@ -86,3 +86,5 @@ times, scoped to the environment after cutover and within the past 24 hours.
 It requires an unambiguous workload workspace and both log streams. Quiet
 periods, missing tables and restricted access can leave delivery unverified.
 No workspace keys or additional roles are required by the workflow itself.
+
+Review the full source revision and Git blob IDs in `image-inputs.txt` before promoting digests. Discard stale branches. Changes to CI actions, Docker inputs and the image allowlist require manual review of the exact upstream revision.

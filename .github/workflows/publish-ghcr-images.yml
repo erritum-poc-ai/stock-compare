@@ -8,6 +8,8 @@ on:
   push:
     branches: [main]
     paths:
+      - 'patches/**'
+      - 'tsconfig.json'
       - '.dockerignore'
       - 'apps/api/Dockerfile'
       - 'apps/api/package.json'
@@ -50,6 +52,10 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Verify pinned build inputs and source
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 scripts/image-inputs.py
       - name: Determine which images changed
         id: scope
         env:
@@ -62,12 +68,12 @@ jobs:
             exit 0
           fi
           files=$(git diff --name-only "$BEFORE_SHA" HEAD --)
-          if echo "$files" | grep -qE '^(\.dockerignore|package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|packages/core/|apps/api/)'; then
+          if echo "$files" | grep -qE '^(patches/|tsconfig\.json|\.dockerignore|package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|packages/core/|apps/api/)'; then
             echo "build_api=true" >> "$GITHUB_OUTPUT"
           else
             echo "build_api=false" >> "$GITHUB_OUTPUT"
           fi
-          if echo "$files" | grep -qE '^(\.dockerignore|package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|packages/core/|apps/client/)'; then
+          if echo "$files" | grep -qE '^(patches/|tsconfig\.json|\.dockerignore|package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|packages/core/|apps/client/)'; then
             echo "build_web=true" >> "$GITHUB_OUTPUT"
           else
             echo "build_web=false" >> "$GITHUB_OUTPUT"
@@ -92,7 +98,7 @@ jobs:
           changed=false
 
           if [ "$BUILD_API" = "true" ]; then
-            api_ref="ghcr.io/erritum-poc-ai/stock-compare-api:sha-${short_sha}"
+            api_ref="ghcr.io/erritum-poc-ai/stock-compare-api:sha-${GITHUB_SHA}"
             docker build --file apps/api/Dockerfile --tag "$api_ref" .
             docker push "$api_ref"
             api_digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$api_ref")
@@ -100,7 +106,7 @@ jobs:
           fi
 
           if [ "$BUILD_WEB" = "true" ]; then
-            web_ref="ghcr.io/erritum-poc-ai/stock-compare-web:sha-${short_sha}"
+            web_ref="ghcr.io/erritum-poc-ai/stock-compare-web:sha-${GITHUB_SHA}"
             docker build --file apps/client/Dockerfile --tag "$web_ref" .
             docker push "$web_ref"
             web_digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$web_ref")
@@ -130,7 +136,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
+          ref: ${{ github.sha }}
 
       - name: Update infra/dev/images.auto.tfvars.json and push branch
         env:
@@ -139,7 +145,10 @@ jobs:
           WEB_IMAGE: ${{ needs.publish.outputs.web_image }}
         run: |
           set -euo pipefail
-          branch="chore/update-ghcr-digests"
+          branch="chore/update-ghcr-digests-$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git ls-tree -r "$GITHUB_SHA" -- apps packages patches .dockerignore package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json .github/workflows/publish-ghcr-images.yml scripts/image-inputs.py > infra/dev/image-inputs.txt
+          echo "source $GITHUB_SHA" >> infra/dev/image-inputs.txt
           short_sha="${GITHUB_SHA:0:12}"
 
           # Validate digest format before touching Git.
@@ -156,11 +165,11 @@ jobs:
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git fetch origin "$branch" 2>/dev/null || true
-          git checkout -B "$branch"
-          git add infra/dev/images.auto.tfvars.json
+          git checkout -b "$branch"
+          git add infra/dev/images.auto.tfvars.json infra/dev/image-inputs.txt
           git commit -m "chore(infra): bump dev GHCR image digests (${short_sha})"
-          git push --force-with-lease origin "$branch"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          git push origin "$branch"
 
           pr_url="https://github.com/${GITHUB_REPOSITORY}/compare/main...${branch}?expand=1"
           summary_file="$RUNNER_TEMP/deploy-summary.md"

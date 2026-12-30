@@ -1,9 +1,9 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 
 # Multi-stage build for the static Expo web export served via unprivileged nginx.
 # The bundle calls the API on its own origin; nginx proxies /v1/ to API_UPSTREAM.
 
-FROM node:26.15.1-bookworm-slim AS build
+FROM node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS build
 WORKDIR /app
 
 ENV EXPO_NO_TELEMETRY=1
@@ -25,7 +25,7 @@ ENV EXPO_PUBLIC_API_URL=same-origin
 
 RUN pnpm build:web
 
-FROM nginxinc/nginx-unprivileged:1.30.6-alpine AS runtime
+FROM nginxinc/nginx-unprivileged:1.30.6-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03 AS runtime
 USER nginx
 
 ENV API_UPSTREAM=http://127.0.0.1:3000 \
