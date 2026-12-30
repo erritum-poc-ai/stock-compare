@@ -79,19 +79,30 @@ jobs:
             echo "build_web=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Log in to GHCR
-        if: steps.scope.outputs.build_api == 'true' || steps.scope.outputs.build_web == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-
       - name: Build, push, and record immutable digests
         id: build
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BUILD_API: ${{ steps.scope.outputs.build_api }}
           BUILD_WEB: ${{ steps.scope.outputs.build_web }}
         run: |
           set -euo pipefail
+          # Only the push command gets the token. Never write it into Docker config.
+          token=$GH_TOKEN
+          unset GH_TOKEN
+          auth_dir=$(mktemp -d "$RUNNER_TEMP/ghcr.XXXXXXXX")
+          trap 'rm -rf -- "$auth_dir"' EXIT
+          echo '{"credHelpers":{"ghcr.io":"job-ghcr"}}' > "$auth_dir/config.json"
+          cat > "$auth_dir/docker-credential-job-ghcr" <<'HELPER'
+          #!/bin/bash
+          set -euo pipefail
+          [[ "$1" == get && "$(cat)" == ghcr.io && -n "${GH_TOKEN:-}" ]] || exit 1
+          jq -n '{Username: env.GITHUB_ACTOR, Secret: env.GH_TOKEN}'
+          HELPER
+          chmod 700 "$auth_dir/docker-credential-job-ghcr"
+          push_image() {
+            PATH="$auth_dir:$PATH" GH_TOKEN="$token" docker --config "$auth_dir" push "$1"
+          }
           short_sha="${GITHUB_SHA:0:12}"
           api_digest=$(jq -r '.api_image' infra/dev/images.auto.tfvars.json)
           web_digest=$(jq -r '.web_image' infra/dev/images.auto.tfvars.json)
@@ -100,7 +111,7 @@ jobs:
           if [ "$BUILD_API" = "true" ]; then
             api_ref="ghcr.io/erritum-poc-ai/stock-compare-api:sha-${GITHUB_SHA}"
             docker build --file apps/api/Dockerfile --tag "$api_ref" .
-            docker push "$api_ref"
+            push_image "$api_ref"
             api_digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$api_ref")
             changed=true
           fi
@@ -108,7 +119,7 @@ jobs:
           if [ "$BUILD_WEB" = "true" ]; then
             web_ref="ghcr.io/erritum-poc-ai/stock-compare-web:sha-${GITHUB_SHA}"
             docker build --file apps/client/Dockerfile --tag "$web_ref" .
-            docker push "$web_ref"
+            push_image "$web_ref"
             web_digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$web_ref")
             changed=true
           fi
