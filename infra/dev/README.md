@@ -45,6 +45,27 @@ From this directory, run `python3 review_vault.py` with Azure CLI signed into th
 
 Image digests (`api_image`, `web_image`) live in [`images.auto.tfvars.json`](./images.auto.tfvars.json). Whenever app/core code merges to `main`, `publish-ghcr-images.yml` builds changed images, pushes the updated digests to `chore/update-ghcr-digests-<source-sha>`, and posts a one-click PR link in the job summary (keeps the org's Actions PR-creation ban intact, zero HCP tokens in GitHub). Keep `api_image` and `web_image` unset as HCP workspace variables so the tracked file stays authoritative.
 
+### Promote a reviewed digest update
+
+1. Check the newest publication against the digest PR and its source manifest.
+   Merge only after checks pass. Record the merged commit and change approval.
+2. Verify the workspace trigger mode. For API-driven execution, package the
+   reviewed merge with `git archive --format=tar.gz -o ../stock-dev.tar.gz <merge-sha> infra/dev`
+   from the repository root. Keep the working directory at `infra/dev`. Upload
+   with automatic queueing off and request one saved plan with refresh enabled
+   and auto-apply off. If a VCS plan exists, verify its revision before queuing
+   anything else.
+3. If Container App refresh returns a 403 for `listSecrets/action`, stop.
+   Keep the plan identity read-only and retain refresh. The platform owner
+   must reconcile provider behavior with the
+   [Azure identity boundary](https://github.com/erritum-poc-ai/landing-zone-azure/blob/main/docs/stock-compare-dev-pilot.md#manual-platform-steps).
+   Isolate any required privileged refresh in an owner-operated platform
+   root with separate state and reviewed ownership transfer. Do not manage
+   a Container App from two roots.
+4. Verify only intended image changes and no replacements, obtain approval
+   for that exact saved plan, then check the signed-out and owner flows above.
+   Keep the deployment tracker open until verification succeeds.
+
 ## Offline checks
 
 ```sh

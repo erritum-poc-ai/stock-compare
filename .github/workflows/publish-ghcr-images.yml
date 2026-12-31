@@ -3,7 +3,7 @@ name: Publish GHCR images
 # Automatically builds API/web images on pushes to main and pushes the updated
 # digests in infra/dev/images.auto.tfvars.json to chore/update-ghcr-digests
 # with a one-click PR link in the job summary (keeps org PR-creation policy off,
-# zero HCP tokens in GitHub). Merging triggers HCP's VCS plan; auto-apply stays off.
+# zero HCP tokens in GitHub). The owner queues the HCP plan after merge.
 on:
   push:
     branches: [main]
@@ -192,7 +192,7 @@ jobs:
           - \`api_image\`: \`${API_IMAGE}\`
           - \`web_image\`: \`${WEB_IMAGE}\`
 
-          Merging triggers HCP Terraform's VCS plan for \`stock-compare-dev\`; \`auto-apply\` remains off.
+          After merge, follow infra/dev/README.md to upload the reviewed revision and queue a saved plan for \`stock-compare-dev\`; \`auto-apply\` remains off.
           EOF
           sed -i 's/^          //' "$summary_file"
           cat "$summary_file" >> "$GITHUB_STEP_SUMMARY"
