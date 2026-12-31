@@ -6,7 +6,7 @@
 # authConfigs/current exists for azapi_update_resource.
 resource "azapi_update_resource" "web_auth" {
   type        = "Microsoft.App/containerApps/authConfigs@2024-03-01"
-  resource_id = "${azurerm_container_app.web.id}/authConfigs/current"
+  resource_id = "${azapi_resource.app["web"].id}/authConfigs/current"
 
   body = {
     properties = {

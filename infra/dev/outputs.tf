@@ -1,6 +1,6 @@
 output "web_fqdn" {
   description = "Default HTTPS FQDN of the dev web Container App (protected by Microsoft Entra ID sign-in)."
-  value       = azurerm_container_app.web.ingress[0].fqdn
+  value       = azapi_resource.app["web"].output.properties.configuration.ingress.fqdn
 }
 
 output "app_identity_principal_id" {
