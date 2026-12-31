@@ -2,6 +2,7 @@ mock_provider "azurerm" {
   mock_data "azurerm_resource_group" {
     defaults = {
       location = "australiaeast"
+      id       = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-stock-compare-dev-aue"
     }
   }
 }
@@ -9,6 +10,7 @@ mock_provider "azurerm" {
 mock_provider "azapi" {}
 
 variables {
+  adopt_existing_apps = false
   # Synthetic IDs and digests only; these do not refer to deployed resources.
   auth_client_id  = "00000000-0000-0000-0000-000000000003"
   subscription_id = "00000000-0000-0000-0000-000000000001"
@@ -32,10 +34,10 @@ run "private_entra_stage1_without_secret" {
 
   assert {
     condition = (
-      azurerm_container_app.web.ingress[0].external_enabled &&
-      !azurerm_container_app.web.ingress[0].allow_insecure_connections &&
-      !azurerm_container_app.api.ingress[0].external_enabled &&
-      !azurerm_container_app.api.ingress[0].allow_insecure_connections
+      azapi_resource.app["web"].body.properties.configuration.ingress.external &&
+      !azapi_resource.app["web"].body.properties.configuration.ingress.allowInsecure &&
+      !azapi_resource.app["api"].body.properties.configuration.ingress.external &&
+      !azapi_resource.app["api"].body.properties.configuration.ingress.allowInsecure
     )
     error_message = "Only the web app may have external HTTPS ingress; the API must remain internal."
   }
@@ -51,9 +53,9 @@ run "private_entra_stage1_without_secret" {
 
   assert {
     condition = (
-      anytrue([for item in azurerm_container_app.web.template[0].container[0].env : item.name == "PUBLIC_PREVIEW" && item.value == "off"]) &&
-      length(azurerm_container_app.api.secret) == 0 &&
-      !anytrue([for item in azurerm_container_app.api.template[0].container[0].env : item.name == "TIINGO_API_TOKEN"])
+      anytrue([for item in azapi_resource.app["web"].body.properties.template.containers[0].env : item.name == "PUBLIC_PREVIEW" && item.value == "off"]) &&
+      length(azapi_resource.app["api"].body.properties.configuration.secrets) == 0 &&
+      !anytrue([for item in azapi_resource.app["api"].body.properties.template.containers[0].env : item.name == "TIINGO_API_TOKEN"])
     )
     error_message = "Stage 1 must disable the anonymous proxy allowlist behind Entra auth and omit TIINGO_API_TOKEN until the secret exists."
   }
@@ -68,8 +70,8 @@ run "private_entra_stage1_without_secret" {
   }
 
   assert {
-    condition = alltrue([for app in [azurerm_container_app.api, azurerm_container_app.web] :
-      app.workload_profile_name == "Consumption" && app.template[0].min_replicas == 0 && app.template[0].max_replicas == 1
+    condition = alltrue([for app in [azapi_resource.app["api"], azapi_resource.app["web"]] :
+      app.body.properties.workloadProfileName == "Consumption" && app.body.properties.template.scale.minReplicas == 0 && app.body.properties.template.scale.maxReplicas == 1
     ])
     error_message = "Use scale-to-zero Consumption with a one-replica limit for both apps to preserve the in-memory RequestBudget constraint."
   }
@@ -77,8 +79,8 @@ run "private_entra_stage1_without_secret" {
   assert {
     condition = alltrue([for tags in [
       azurerm_container_app_environment.dev.tags,
-      azurerm_container_app.api.tags,
-      azurerm_container_app.web.tags,
+      azapi_resource.app["api"].tags,
+      azapi_resource.app["web"].tags,
       azurerm_key_vault.dev.tags,
       azurerm_user_assigned_identity.app.tags
       ] : tags == tomap({
@@ -103,8 +105,8 @@ run "stage2_wires_key_vault_secret_ref" {
 
   assert {
     condition = (
-      length(azurerm_container_app.api.secret) == 1 &&
-      anytrue([for item in azurerm_container_app.api.template[0].container[0].env : item.name == "TIINGO_API_TOKEN" && item.secret_name == "tiingo-api-token"])
+      length(azapi_resource.app["api"].body.properties.configuration.secrets) == 1 &&
+      anytrue([for item in azapi_resource.app["api"].body.properties.template.containers[0].env : item.name == "TIINGO_API_TOKEN" && try(item.secretRef, "") == "tiingo-api-token"])
     )
     error_message = "Stage 2 must inject TIINGO_API_TOKEN from the Key Vault secret reference, never a literal value."
   }
@@ -182,18 +184,36 @@ run "only_api_uses_vault_identity" {
   }
   assert {
     condition = (
-      length(azurerm_container_app.web.identity) == 0 &&
-      length(azurerm_container_app.web.secret) == 0 &&
-      !anytrue([for entry in azurerm_container_app.web.template[0].container[0].env : entry.name == "TIINGO_API_TOKEN"]) &&
-      azurerm_container_app.api.identity[0].type == "UserAssigned" &&
-      one(azurerm_container_app.api.identity[0].identity_ids) == azurerm_user_assigned_identity.app.id &&
-      one(azurerm_container_app.api.secret).identity == azurerm_user_assigned_identity.app.id &&
-      one(azurerm_container_app.api.secret).key_vault_secret_id == "https://example.vault.azure.net/secrets/TIINGO-API-TOKEN" &&
-      contains([null, ""], one(azurerm_container_app.api.secret).value) &&
-      alltrue([for entry in azurerm_container_app.api.template[0].container[0].env :
-        entry.name != "TIINGO_API_TOKEN" || (entry.secret_name == "tiingo-api-token" && contains([null, ""], entry.value))
+      length(azapi_resource.app["web"].identity) == 0 &&
+      length(azapi_resource.app["web"].body.properties.configuration.secrets) == 0 &&
+      !anytrue([for entry in azapi_resource.app["web"].body.properties.template.containers[0].env : entry.name == "TIINGO_API_TOKEN"]) &&
+      azapi_resource.app["api"].identity[0].type == "UserAssigned" &&
+      one(azapi_resource.app["api"].identity[0].identity_ids) == azurerm_user_assigned_identity.app.id &&
+      one(azapi_resource.app["api"].body.properties.configuration.secrets).identity == azurerm_user_assigned_identity.app.id &&
+      one(azapi_resource.app["api"].body.properties.configuration.secrets).keyVaultUrl == "https://example.vault.azure.net/secrets/TIINGO-API-TOKEN" &&
+      !can(one(azapi_resource.app["api"].body.properties.configuration.secrets).value) &&
+      alltrue([for entry in azapi_resource.app["api"].body.properties.template.containers[0].env :
+        entry.name != "TIINGO_API_TOKEN" || (try(entry.secretRef, "") == "tiingo-api-token" && !can(entry.value))
       ])
     )
     error_message = "Only the API may use the managed identity and versionless vault reference. Never pass literal token values."
+  }
+}
+
+run "preserve_pinned_images_and_health_checks" {
+  command = plan
+
+  assert {
+    condition = alltrue([for name, app in azapi_resource.app :
+      app.body.properties.template.containers[0].image == (name == "api" ? var.api_image : var.web_image) &&
+      app.body.properties.configuration.activeRevisionsMode == "Single" &&
+      app.body.properties.configuration.ingress.targetPort == (name == "api" ? 3000 : 8080) &&
+      length(app.body.properties.template.containers[0].probes) == 2 &&
+      alltrue([for probe in app.body.properties.template.containers[0].probes :
+        probe.httpGet.port == app.body.properties.configuration.ingress.targetPort &&
+        probe.httpGet.path == "/healthz"
+      ])
+    ])
+    error_message = "Preserve the reviewed images, single-revision routing and health probes for both apps."
   }
 }
