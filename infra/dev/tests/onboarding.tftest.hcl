@@ -10,7 +10,6 @@ mock_provider "azurerm" {
 mock_provider "azapi" {}
 
 variables {
-  adopt_existing_apps = false
   # Synthetic IDs and digests only; these do not refer to deployed resources.
   auth_client_id  = "00000000-0000-0000-0000-000000000003"
   subscription_id = "00000000-0000-0000-0000-000000000001"
