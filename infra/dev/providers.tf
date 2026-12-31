@@ -13,7 +13,7 @@ terraform {
   }
 }
 
-# The HCP VCS workspace owns state and supplies phase-specific Entra OIDC credentials.
+# The HCP workspace owns state and supplies phase-specific Entra OIDC credentials.
 provider "azurerm" {
   features {}
 
