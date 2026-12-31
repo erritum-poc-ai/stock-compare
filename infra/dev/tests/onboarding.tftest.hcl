@@ -54,7 +54,7 @@ run "private_entra_stage1_without_secret" {
   assert {
     condition = (
       anytrue([for item in azapi_resource.app["web"].body.properties.template.containers[0].env : item.name == "PUBLIC_PREVIEW" && item.value == "off"]) &&
-      length(azapi_resource.app["api"].body.properties.configuration.secrets) == 0 &&
+      !can(azapi_resource.app["api"].body.properties.configuration.secrets) &&
       !anytrue([for item in azapi_resource.app["api"].body.properties.template.containers[0].env : item.name == "TIINGO_API_TOKEN"])
     )
     error_message = "Stage 1 must disable the anonymous proxy allowlist behind Entra auth and omit TIINGO_API_TOKEN until the secret exists."
@@ -71,7 +71,7 @@ run "private_entra_stage1_without_secret" {
 
   assert {
     condition = alltrue([for app in [azapi_resource.app["api"], azapi_resource.app["web"]] :
-      app.body.properties.workloadProfileName == "Consumption" && app.body.properties.template.scale.minReplicas == 0 && app.body.properties.template.scale.maxReplicas == 1
+      app.body.properties.workloadProfileName == "Consumption" && try(app.body.properties.template.scale.minReplicas, 0) == 0 && app.body.properties.template.scale.maxReplicas == 1
     ])
     error_message = "Use scale-to-zero Consumption with a one-replica limit for both apps to preserve the in-memory RequestBudget constraint."
   }
@@ -184,8 +184,8 @@ run "only_api_uses_vault_identity" {
   }
   assert {
     condition = (
-      length(azapi_resource.app["web"].identity) == 0 &&
-      length(azapi_resource.app["web"].body.properties.configuration.secrets) == 0 &&
+      azapi_resource.app["web"].identity[0].type == "None" &&
+      !can(azapi_resource.app["web"].body.properties.configuration.secrets) &&
       !anytrue([for entry in azapi_resource.app["web"].body.properties.template.containers[0].env : entry.name == "TIINGO_API_TOKEN"]) &&
       azapi_resource.app["api"].identity[0].type == "UserAssigned" &&
       one(azapi_resource.app["api"].identity[0].identity_ids) == azurerm_user_assigned_identity.app.id &&

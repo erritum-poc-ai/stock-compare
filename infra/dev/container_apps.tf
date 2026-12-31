@@ -28,47 +28,52 @@ resource "azapi_resource" "app" {
   location  = local.location
   tags      = local.required_tags
 
-  dynamic "identity" {
-    for_each = each.key == "api" ? [1] : []
-    content {
-      type         = "UserAssigned"
-      identity_ids = [azurerm_user_assigned_identity.app.id]
-    }
+  identity {
+    type         = each.key == "api" ? "UserAssigned" : "None"
+    identity_ids = each.key == "api" ? [azurerm_user_assigned_identity.app.id] : null
   }
 
   body = {
     properties = {
+      environmentId        = azurerm_container_app_environment.dev.id
       managedEnvironmentId = azurerm_container_app_environment.dev.id
       workloadProfileName  = "Consumption"
-      configuration = {
-        activeRevisionsMode = "Single"
-        secrets = each.key == "api" && var.tiingo_secret_enabled ? [{
+      configuration = merge({
+        identitySettings     = []
+        maxInactiveRevisions = 0
+        activeRevisionsMode  = "Single"
+        }, each.key == "api" && var.tiingo_secret_enabled ? { secrets = [{
           name        = "tiingo-api-token"
           identity    = azurerm_user_assigned_identity.app.id
           keyVaultUrl = "${azurerm_key_vault.dev.vault_uri}secrets/TIINGO-API-TOKEN"
-        }] : []
+        }] } : {}, {
         ingress = {
-          allowInsecure = false
-          external      = each.key == "web"
-          targetPort    = local.ports[each.key]
-          transport     = "auto"
-          traffic       = [{ latestRevision = true, weight = 100 }]
+          allowInsecure          = false
+          external               = each.key == "web"
+          targetPort             = local.ports[each.key]
+          transport              = "Auto"
+          exposedPort            = 0
+          ipSecurityRestrictions = []
+          stickySessions         = { affinity = "none" }
+          traffic                = [{ latestRevision = true, weight = 100 }]
         }
-      }
+      })
       template = {
-        scale = { minReplicas = 0, maxReplicas = 1 }
+        volumes = []
+        scale   = { maxReplicas = 1, cooldownPeriod = 300, pollingInterval = 30 }
         containers = [{
           name      = each.key
           image     = each.key == "api" ? var.api_image : var.web_image
           resources = { cpu = 0.25, memory = "0.5Gi" }
           env       = local.app_env[each.key]
-          probes = [for kind in ["Liveness", "Readiness"] : {
-            type             = kind
-            httpGet          = { path = "/healthz", port = local.ports[each.key], scheme = "HTTP" }
-            periodSeconds    = kind == "Liveness" ? 30 : 15
-            timeoutSeconds   = 5
-            failureThreshold = 3
-          }]
+          probes = [for kind in ["Liveness", "Readiness"] : merge({
+            type                = kind
+            httpGet             = { path = "/healthz", port = local.ports[each.key], scheme = "HTTP", host = "", httpHeaders = [] }
+            initialDelaySeconds = kind == "Liveness" ? 1 : 0
+            periodSeconds       = kind == "Liveness" ? 30 : 15
+            timeoutSeconds      = 5
+            failureThreshold    = 3
+          }, kind == "Readiness" ? { successThreshold = 3 } : {})]
         }]
       }
     }
