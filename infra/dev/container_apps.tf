@@ -30,7 +30,7 @@ resource "azapi_resource" "app" {
 
   identity {
     type         = each.key == "api" ? "UserAssigned" : "None"
-    identity_ids = each.key == "api" ? [azurerm_user_assigned_identity.app.id] : null
+    identity_ids = each.key == "api" ? [azurerm_user_assigned_identity.app.id] : []
   }
 
   body = {
@@ -79,7 +79,6 @@ resource "azapi_resource" "app" {
     }
   }
 
-  response_export_values = ["properties.configuration.ingress.fqdn"]
   lifecycle {
     prevent_destroy = true
   }
