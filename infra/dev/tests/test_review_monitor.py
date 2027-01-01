@@ -1,3 +1,5 @@
+import os
+from unittest.mock import patch
 import unittest
 from review_monitor import review
 
@@ -36,3 +38,18 @@ class MonitorReview(unittest.TestCase):
                              {"category": "ContainerAppSystemLogs", "enabled": False}])[1]
         self.assertTrue(checks["ContainerAppConsoleLogs"])
         self.assertFalse(checks["ContainerAppSystemLogs"])
+
+    @patch.dict(os.environ, {"REVIEW_STAGED_WORKLOAD": "true"})
+    def test_staged_workload_only(self):
+        logs = [{"categoryGroup": "allLogs", "enabled": True}]
+        target = (f"/subscriptions/{SUB}/resourceGroups/rg-lz-observability-aue/providers/"
+                  "Microsoft.OperationalInsights/workspaces/log-lz-workload-aue")
+        self.assertTrue(all(self.check(logs, target)[1].values()))
+        for wrong in (DEST, target.replace("workload", "protected"),
+                      target.replace("workload", "vault-audit"), target.replace(SUB, SUB[:-1]+"2")):
+            self.assertFalse(any(self.check(logs, wrong)[1].values()))
+
+    @patch.dict(os.environ, {"REVIEW_STAGED_WORKLOAD": "invalid"})
+    def test_reject_invalid_selection(self):
+        with self.assertRaises(ValueError):
+            self.check([])

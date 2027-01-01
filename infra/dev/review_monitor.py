@@ -4,6 +4,7 @@ import subprocess
 import sys
 from uuid import UUID
 
+from review_destination import workload_destination
 from review_vault import RG, read
 
 
@@ -11,8 +12,7 @@ def review(subscription, query=read):
     scope = f"/subscriptions/{UUID(subscription)}/resourceGroups"
     resource = (f"{scope}/{RG}/providers/Microsoft.App/managedEnvironments/"
                 "cae-stock-compare-dev-aue")
-    target = (f"{scope}/rg-lz-pilot-management-aue/providers/"
-              "Microsoft.OperationalInsights/workspaces/log-lz-pilot-aue")
+    target = workload_destination(subscription)
     url = f"https://management.azure.com{resource}"
     env = query("rest", "--method", "get", "--url", url + "?api-version=2024-03-01")
     response = query("rest", "--method", "get", "--url",
