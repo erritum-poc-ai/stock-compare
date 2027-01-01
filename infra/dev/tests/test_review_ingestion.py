@@ -1,3 +1,4 @@
+import os
 import json
 import unittest
 from unittest.mock import patch
@@ -84,3 +85,13 @@ class DeliveryReview(unittest.TestCase):
         self.assertEqual(seen, list(STREAMS))
         self.assertIn("Incomplete Azure Logs response", str(self.report.call_args_list))
         self.assertIn("ContainerAppSystemLogs: records=3", str(self.report.call_args_list))
+
+    @patch.dict(os.environ, {"REVIEW_STAGED_WORKLOAD": "true"})
+    def test_staged_delivery_requires_exact_source(self):
+        staged = (f"/subscriptions/{SUB}/resourceGroups/rg-lz-observability-aue/providers/"
+                  "Microsoft.OperationalInsights/workspaces/log-lz-workload-aue")
+        self.assertFalse(delivery(SUB, self.query)[0])
+        self.sources.append({"resourceId": staged})
+        self.assertFalse(delivery(SUB, self.query)[0])
+        self.sources.pop(0)
+        self.assertTrue(delivery(SUB, self.query)[0])

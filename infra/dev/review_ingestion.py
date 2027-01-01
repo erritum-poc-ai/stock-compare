@@ -4,6 +4,7 @@ import json
 import subprocess
 from uuid import UUID
 
+from review_destination import workload_destination
 from review_vault import RG, read
 
 CUTOVER = "2026-12-29T18:22:33.160081Z"
@@ -20,8 +21,7 @@ def _stream(subscription, name, query):
     scope = f"/subscriptions/{UUID(subscription)}/resourceGroups"
     resource = (f"{scope}/{RG}/providers/Microsoft.App/managedEnvironments/"
                 "cae-stock-compare-dev-aue")
-    workspace = (f"{scope}/rg-lz-pilot-management-aue/providers/"
-                 "Microsoft.OperationalInsights/workspaces/log-lz-pilot-aue")
+    workspace = workload_destination(subscription)
     # Only the resource-scoped query endpoint. No message columns leave Azure.
     kql = f"""
 {name}
