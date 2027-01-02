@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 
-# Multi-stage build for the stateless Stock Compare API (health-first dev pilot).
+# Multi-stage build for the stateless Stock Compare API.
 # Do not pass or bake TIINGO_API_TOKEN into the image; supply it at runtime via
 # Azure Key Vault / Managed Identity only after the live-data gate is approved.
 

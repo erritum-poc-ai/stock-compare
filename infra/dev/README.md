@@ -58,7 +58,7 @@ Image digests (`api_image`, `web_image`) live in [`images.auto.tfvars.json`](./i
 3. If Container App refresh returns a 403 for `listSecrets/action`, stop.
    Keep the plan identity read-only and retain refresh. The platform owner
    must reconcile provider behavior with the
-   [Azure identity boundary](https://github.com/erritum-poc-ai/landing-zone-azure/blob/main/docs/stock-compare-dev-pilot.md#manual-platform-steps).
+   [Azure identity boundary](https://github.com/erritum-poc-ai/landing-zone-azure/blob/main/docs/stock-compare-dev.md#manual-platform-steps).
    Isolate any required privileged refresh in an owner-operated platform
    root with separate state and reviewed ownership transfer. Do not manage
    a Container App from two roots.
